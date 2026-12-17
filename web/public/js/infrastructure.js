@@ -59,19 +59,31 @@ window.infrastructure = ({canPlatform,api,esc,fields,openModal,toast,route,isGA,
     setHeader('AI inference','Models and usage','<button class="btn primary" id="launch">+ Host model</button>')
     const [{models,keys},hosts]=await Promise.all([get('models'),get('hosts')])
     const endpoint=location.origin+'/v1/chat/completions'
-    view.innerHTML=`<div class="card"><h3>Chat completions API</h3><code>POST ${esc(endpoint)}</code>
-      <p>Send a bearer token and JSON containing model, messages and max_tokens. HTTPS is required. Streaming is disabled.</p>
+    view.innerHTML=`<section id="studio"></section><div class="card"><h3>Chat completions API</h3><code>POST ${esc(endpoint)}</code>
+      <p>Send a bearer token and JSON containing model, messages and max_tokens. HTTPS is required. Streaming is supported with stream: true.</p>
       ${location.protocol!=='https:'?'<div class="warn-box">Configure an HTTPS reverse proxy before sending inference requests.</div>':''}</div>
       <h3>Hosted models</h3><div class="grid g2">${models.map(m=>`<article class="card"><span class="tag">${esc(m.Engine)}</span><h3>${esc(m.ModelName)}</h3>
-      <p>${esc(hosts.find(h=>h.Id===m.HostId)?.Host)} · loopback port ${m.Port}</p><button class="btn" data-issue="${m.Id}">Generate API token</button></article>`).join('')||'<div class="card empty">Connect a Docker host under Linux & cloud, then choose Host model.</div>'}</div>
-      <h3>API tokens</h3><div class="card tablewrap"><table class="t"><thead><tr><th>Label</th><th>Model</th><th>Calls today (UTC)</th><th>Output limit</th><th>Lifetime tokens</th><th>Expires</th><th></th></tr></thead><tbody>
-      ${keys.map(k=>`<tr><td>${esc(k.Label)}</td><td>${esc(models.find(m=>m.Id===k.ModelId)?.ModelName)}</td><td>${k.UsageDay===new Date().toISOString().slice(0,10)?k.Calls:0} / ${k.DailyLimit}</td><td>${k.MaxOutput}</td><td>${k.Tokens}</td><td>${esc(k.Expires.slice(0,10))}</td><td>${k.Revoked?'Revoked':`<button class="btn sm danger" data-revoke="${k.Id}">Revoke</button>`}</td></tr>`).join('')||'<tr><td colspan="7">No tokens issued</td></tr>'}</tbody></table></div>`
+      <p>${esc(hosts.find(h=>h.Id===m.HostId)?.Host)} · loopback port ${m.Port}</p><button class="btn" data-issue="${m.Id}">Generate API token</button>
+      ${['status','start','stop'].map(action=>`<button class="btn" data-runtime="${m.Id}" data-act="${action}">${action==='status'?'Status & GPU':action==='start'?'Start':'Stop'}</button>`).join(' ')}
+      <pre class="runtime-summary"></pre></article>`).join('')||'<div class="card empty">Connect a Docker host under Linux & cloud, then choose Host model.</div>'}</div>
+      <h3>API tokens</h3><div class="card tablewrap"><table class="t"><thead><tr><th>Label</th><th>Model</th><th>Calls today (UTC)</th><th>Calls/min</th><th>Output this month</th><th>Output limit</th><th>Lifetime tokens</th><th>Expires</th><th></th></tr></thead><tbody>
+      ${keys.map(k=>`<tr><td>${esc(k.Label)}</td><td>${esc(models.find(m=>m.Id===k.ModelId)?.ModelName)}</td><td>${k.UsageDay===new Date().toISOString().slice(0,10)?k.Calls:0} / ${k.DailyLimit}</td><td>${k.Rpm||'—'}</td><td>${k.MonthKey===new Date().toISOString().slice(0,7)?k.OutputUsed:0} / ${k.MonthlyCap||'∞'}</td><td>${k.MaxOutput}</td><td>${k.Tokens}</td><td>${esc(k.Expires.slice(0,10))}</td><td>${k.Revoked?'Revoked':`<button class="btn sm danger" data-revoke="${k.Id}">Revoke</button>`}</td></tr>`).join('')||'<tr><td colspan="9">No tokens issued</td></tr>'}</tbody></table></div>`
+    studio(view.querySelector('#studio'),models,keys,endpoint)
+    view.querySelectorAll('[data-runtime]').forEach(b=>b.onclick=async()=>{
+      if(b.dataset.act==='stop'&&!confirm('Stop this model? Active requests may fail.'))return
+      b.disabled=true
+      try{
+        const {summary}=await post('models/'+b.dataset.runtime+'/'+b.dataset.act,{})
+        b.parentElement.querySelector('pre').textContent='Container status · GPU name, load, VRAM used / total, temperature\n'+summary
+      }catch(e){toast(e.message,'error')}finally{b.disabled=false}
+    })
     document.querySelector('#launch').onclick=()=>hosts.length?form('Host model',[
       hostChoice(hosts),select('engine','Runtime',[['ollama','Ollama'],['vllm','vLLM · NVIDIA GPU']]),
       field('model','Model identifier','text','llama3.2:1b'),field('port','Unused loopback port','number',11434)
     ],async v=>{await post('models',v);route()},'<p>Downloads a container and model on the host. Check model license, memory, GPU and disk requirements. This may take several minutes.</p>','Install and start'):toast('Add a Linux server first','error')
     view.querySelectorAll('[data-issue]').forEach(b=>b.onclick=()=>form('Generate API token',[
       field('label','Consumer'),field('limit','Requests per UTC day','number',100),
+      field('rpm','Requests per UTC minute','number',20),field('monthly','Monthly output token budget','number',100000),
       field('output','Maximum output tokens per call','number',512),field('days','Validity in days','number',30)
     ],async v=>{
       const {token}=await post('keys',{...v,model:b.dataset.issue})

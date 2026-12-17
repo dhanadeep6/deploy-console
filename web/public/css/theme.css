@@ -473,3 +473,20 @@ html[data-theme="dark"] .card[data-state="New"] { border-top-color: #f59e0b; }
   .main .content { padding:12px; }
   .shell .main { min-width:0; }
 }
+
+.studio{background:radial-gradient(ellipse at top right,#164856,transparent 52%),#101c33;color:#edf5ff;border-radius:18px;padding:24px;margin-bottom:20px}
+.studio h2{color:white;margin:6px 0}
+.studio small{color:#7ce6cd;letter-spacing:.06em}
+.studio-heading,.studio-counts{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.studio-counts{margin:18px 0;color:#bfd0e2;font-size:13px}
+.studio-counts b{font-size:20px;color:white;margin-right:4px}
+.studio-lanes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:14px}
+.studio section{border:1px solid #ffffff29;background:#ffffff09;padding:16px;border-radius:14px;min-width:0}
+.studio :is(select,input,textarea){border:1px solid #ffffff38;color:white;background:#101c33;border-radius:8px;padding:10px;width:100%;margin:6px 0}
+.studio input[type=number]{width:100px}
+.studio textarea{margin:14px 0;resize:vertical}
+.studio label,.studio p,.studio ::placeholder{color:#bbcee4}
+.studio .answer,.runtime-summary{white-space:pre-wrap;overflow-wrap:anywhere}
+.studio .answer{min-height:88px;max-height:380px;overflow:auto;padding:14px 0;line-height:1.6}
+.studio .btn.primary{background:#72ebce;color:#102039}
+.studio p{margin:8px 0 0;font-size:13px}

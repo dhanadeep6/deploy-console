@@ -36,6 +36,10 @@ export function openInventory() {
       !db.prepare("SELECT 1 FROM sqlite_master WHERE name='ApprovalAssignments'").get())
     db.exec('ALTER TABLE tbl_DefaultUsers RENAME TO ApprovalAssignments')
   db.exec(readFileSync(new URL('../../database/sqlite/schema.sql',import.meta.url),'utf8'))
+  const columns = db.prepare("PRAGMA table_info(ModelKeys)").all().map(row=>row.name)
+  for (const [name,type] of Object.entries({'Rpm': 'INT NOT NULL DEFAULT 0', 'MinuteKey': "VARCHAR(16) NOT NULL DEFAULT ''", 'MinuteCalls': 'INT NOT NULL DEFAULT 0', 'MonthlyCap': 'INT NOT NULL DEFAULT 0', 'MonthKey': "VARCHAR(7) NOT NULL DEFAULT ''", 'OutputUsed': 'BIGINT NOT NULL DEFAULT 0'})) {
+    if (!columns.includes(name)) db.exec('ALTER TABLE ModelKeys ADD COLUMN '+name+' '+type)
+  }
   db.function('csv_json', value => JSON.stringify(String(value ?? '').split(',')))
   db.function('left_text', (s,n) => s?.slice(0,n) ?? null)
   db.function('OBJECT_ID', (name,type) => db.prepare('SELECT 1 FROM sqlite_master WHERE name=?').get(name)?.[1] ?? null)

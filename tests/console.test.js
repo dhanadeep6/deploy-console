@@ -80,6 +80,19 @@ test('full console on SQLite', async t => {
     assert.ok(!JSON.stringify(list).includes(token))
     await api('linux/keys/'+id+'/revoke',{})
     assert.equal(await request(),401)
+    const limited=await api('linux/keys',{label:'budget',model:'demo',limit:100,output:20,days:1,rpm:1,monthly:20})
+    const run=async amount=>{
+      let status=200
+      await chatHandler(async()=>({usage:{completion_tokens:6,total_tokens:16}}))(
+        {secure:true,headers:{authorization:'Bearer '+limited.token},body:{model:'demo',max_tokens:amount,messages:[{role:'user',content:'test'}]}},
+        {set(){},status(n){status=n;return this},json(){}})
+      return status
+    }
+    assert.deepEqual((await Promise.all([run(10),run(10)])).sort(),[200,429])
+    await db.query("UPDATE ModelKeys SET MinuteKey='' WHERE Id=@id",{id:limited.id})
+    assert.equal(await run(15),429)
+    assert.equal(await run(14),200)
+    assert.equal((await db.one('SELECT OutputUsed FROM ModelKeys WHERE Id=@id',{id:limited.id})).OutputUsed,12)
   })
   await t.test('local reviewer scopes and self-approval exclusion',async()=>{
     const {resolveApprovers}=await import('../src/features/release-governance/approvers.js')
