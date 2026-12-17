@@ -1,0 +1,36 @@
+{
+  "deploy-compose": {
+    "cwd": "/srv/shop",
+    "steps": [
+      ["docker", "compose", "pull"],
+      ["docker", "compose", "up", "-d", "--wait"]
+    ],
+    "health": "http://127.0.0.1:8080/health"
+  },
+  "deploy-node": {
+    "cwd": "/srv/api",
+    "steps": [
+      ["git", "pull", "--ff-only"],
+      ["npm", "ci", "--omit=dev"],
+      ["pm2", "reload", "api"]
+    ],
+    "health": "http://127.0.0.1:8081/health"
+  },
+  "deploy-python": {
+    "cwd": "/srv/worker",
+    "steps": [
+      ["git", "pull", "--ff-only"],
+      [".venv/bin/python", "-m", "pip", "install", "-r", "requirements.txt"],
+      ["systemctl", "--user", "restart", "worker.service"]
+    ]
+  },
+  "deploy-go": {
+    "cwd": "/srv/gateway",
+    "steps": [
+      ["git", "pull", "--ff-only"],
+      ["go", "build", "-o", "gateway", "./cmd/gateway"],
+      ["systemctl", "--user", "restart", "gateway.service"]
+    ],
+    "health": "http://127.0.0.1:8082/health"
+  }
+}

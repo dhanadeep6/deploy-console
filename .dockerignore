@@ -1,0 +1,9 @@
+**
+!package*.json
+!src/**
+!database/sqlite/**
+!web/**
+!cli/**
+!agents/**
+agents/windows/VERSION.json
+web/public/js/git-branches.bundle.js

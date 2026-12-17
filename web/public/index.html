@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+ <meta charset="utf-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1" />
+ <title>Deploy Console</title>
+ <!-- fleet-THEME-START -->
+ <script>(function(){var t="dark";try{if(localStorage.getItem("fleet-theme")==="light")t="light";}catch(e){}document.documentElement.setAttribute("data-theme",t);})();</script>
+ <!-- fleet-THEME-END -->
+ <!-- fleet-FAVICON-START -->
+ <link rel="icon" href="./favicon.svg?v=mx4g7wst" type="image/svg+xml" />
+
+
+
+ <meta name="theme-color" content="#0b1020" />
+ <!-- fleet-FAVICON-END -->
+ <link rel="stylesheet" href="./css/app.css?v=mx5wg81c" />
+ <link rel="stylesheet" href="./css/theme.css?v=mx5wg81c" />
+  <link rel="stylesheet" href="./css/release-governance.css?v=3.0.1" /><!-- fleet-V30 -->
+</head>
+<body>
+ <!-- fleet-LOGIN-START -->
+ <div id="login" class="lx hidden">
+  <section class="lx-hero">
+   <div class="lx-brand">
+    <div class="lx-mark"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.4"/><circle cx="6" cy="18" r="2.4"/><circle cx="18" cy="12" r="2.4"/><path d="M6 8.4v7.2M8.3 6.9c4.5.6 7 2.2 7.6 4.3M8.3 17.1c4.5-.6 7-2.2 7.6-4.3"/></svg></div>
+    Release Engineering
+   </div>
+   <div class="lx-copy">
+    <h1>Deploy with confidence.<br /><span>Check health before switching traffic.</span></h1>
+    <p class="lx-lead">Deploy Console builds, releases and rolls back applications across your servers — with health checks before every switch and a full audit trail.</p>
+    <ul class="lx-points">
+     <li><span class="lx-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>Blue/green releases with automatic health checks</li>
+     <li><span class="lx-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>Branches, merges, releases and one-click rollback</li>
+     <li><span class="lx-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></span>Local sign-in with role-based access</li>
+    </ul>
+    <div class="lx-flow" aria-hidden="true">
+     <div class="lx-flow-step"><i></i>Source</div><div class="lx-flow-line"></div>
+     <div class="lx-flow-step"><i></i>Build</div><div class="lx-flow-line"></div>
+     <div class="lx-flow-step"><i></i>Idle slot</div><div class="lx-flow-line"></div>
+     <div class="lx-flow-step"><i></i>Health check</div><div class="lx-flow-line"></div>
+     <div class="lx-flow-step live"><i></i>Live</div>
+    </div>
+   </div>
+   <div class="lx-hero-foot">Authorized users only</div>
+  </section>
+  <main class="lx-side">
+   <form class="lx-card" id="loginForm" autocomplete="on" novalidate>
+    <h2>Welcome back</h2>
+    <p class="lx-sub">Sign in with your local account to continue</p>
+    <div id="loginErr" class="lx-err hidden" role="alert"></div>
+    <label class="lx-label" for="lu">Username</label>
+    <div class="lx-input">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>
+     <input id="lu" type="text" name="username" autocomplete="username" placeholder="e.g. operator01" required autofocus spellcheck="false" autocapitalize="off" />
+    </div>
+    <label class="lx-label" for="lp">Password</label>
+    <div class="lx-input">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+     <input id="lp" type="password" name="password" autocomplete="current-password" placeholder="Your password" required />
+     <button type="button" class="lx-show" id="lpToggle" aria-label="Show password" aria-pressed="false">Show</button>
+    </div>
+    <div class="lx-caps hidden" id="lpCaps" role="status">Caps Lock is on</div>
+    <button class="lx-submit" type="submit" id="loginBtn">Sign in</button>
+    <div class="lx-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>Access is restricted to authorized deployment users</div>
+   </form>
+  </main>
+ </div>
+ <!-- fleet-LOGIN-END -->
+ <!-- App -->
+ <div id="shell" class="shell hidden">
+  <aside class="sidebar">
+   <div class="brand" style="padding:0 8px"><div class="brand-logo">DC</div><div><h1 style="font-size:15px">Deploy Console</h1></div></div>
+   <nav class="nav" id="nav"></nav>
+   <div class="side-foot">
+    <b id="meName"></b><span id="meRole"></span>
+    <div style="margin-top:10px"><button class="btn sm ghost" id="logoutBtn">Sign out</button></div>
+   </div>
+  </aside>
+  <main class="main">
+   <div class="topbar"><div><div class="crumb" id="crumb"></div><h2 id="title"></h2></div><div class="row" id="topActions"></div></div>
+   <div class="content" id="view"></div>
+  </main>
+ </div>
+ <div id="modalRoot"></div>
+ <div class="toast-wrap" id="toasts"></div>
+ <!-- Relative paths work at both / and /deployconsole/; preserve the original cache versions. -->
+ <script src="./js/release-governance.js?v=3.0.1"></script><!-- fleet-V30 -->
+ <script src="./js/app.js?v=mx5wg81c"></script>
+ <script src="./js/application-setup.js?v=mx8xp2lu"></script>
+ <script src="./js/interface-and-git.js?v=mx5wg81c"></script>
+ <script src="./js/application-removal.js?v=mx5wg81c"></script>
+ <script src="./js/application-creators.js?v=mx5xez9y"></script>
+</body>
+</html>

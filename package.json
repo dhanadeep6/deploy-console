@@ -1,0 +1,38 @@
+{
+  "name": "network-deploy-console",
+  "version": "4.0.0",
+  "description": "Self-hosted deployment dashboard with Windows orchestration, outbound agents and release approvals",
+  "type": "module",
+  "main": "src/server.js",
+  "private": true,
+  "scripts": {
+    "start": "node src/server.js",
+    "prestart": "npm run build",
+    "build": "esbuild web/src/git-branches/page.js --bundle --minify --legal-comments=inline --outfile=web/public/js/git-branches.bundle.js",
+    "check": "node cli/check-installation.js",
+    "account": "node src/auth/local-accounts.js",
+    "register": "node cli/register-agent.js",
+    "agent": "node agents/agent.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=24.2.0"
+  },
+  "dependencies": {
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mssql": "^11.0.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "license": "MIT",
+  "author": {
+    "name": "VANKAYALAPATI DHANA DEEP",
+    "url": "https://github.com/dhanadeep6"
+  }
+}

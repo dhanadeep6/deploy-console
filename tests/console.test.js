@@ -1,0 +1,77 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {mkdtempSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {execFileSync} from 'node:child_process'
+import {once} from 'node:events'
+
+test('full console on SQLite', async t => {
+  const dir = mkdtempSync(join(tmpdir(),'inventory-'))
+  Object.assign(process.env,{INVENTORY_ONLY:'true',DATA_DIR:dir, PORT:'0',HOST:'127.0.0.1',SQL_USER:'',SQL_PASSWORD:'',TARGETS_FILE:join(dir,'targets.json'),COOKIE_SECURE:'false'})
+  const {start} = await import('../src/server.js')
+  const server = await start()
+  if (!server.listening) await once(server,'listening')
+  const url = 'http://127.0.0.1:'+server.address().port
+  t.after(async () => {
+    server.close()
+    const {db} = await import('../src/database/connection.js')
+    await server.listeners("request")[0].locals.agents.close()
+    db.close()
+    rmSync(dir,{recursive:true,force:true})
+  })
+  let cookie=''
+  async function api(path,body,expected=200,method=body?'POST':'GET') {
+    const r=await fetch(url+'/api/'+path,{method,headers:{cookie,'content-type':'application/json'},body:JSON.stringify(body)})
+    const data=await r.json()
+    assert.equal(r.status,expected,path+' '+(data.error||''))
+    if (r.headers.has('set-cookie')) cookie=r.headers.get('set-cookie').split(';')[0]
+    return data
+  }
+  async function login(username) {
+    const password=execFileSync(process.execPath,['src/auth/local-accounts.js',username,username],{encoding:'utf8'}).trim().split(' ').at(-1)
+    await api('auth/login',{username,password})
+  }
+  assert.match(await (await fetch(url)).text(),/js\/app.js/)
+  await login('viewer')
+  await api('servers',{},403)
+  await api('dashboard')
+  await login('admin')
+  const host={ServerName:'build',HostName:'build.example.org'}
+  const {ServerId}=await api('servers',host)
+  await api('servers',host,409)
+  await api('servers/'+ServerId,{Description:'Test'},200,'PUT')
+  const {AppId}=await api('apps',{AppCode:'sample',DisplayName:'Sample',RepoFolder:'sample'})
+  const app='apps/'+AppId
+  for(const runtime of ['go','node','python']) await api(app+'/components',{ComponentCode:runtime,Runtime:runtime,Kind:'backend',HostingMode:'service'})
+  await api(app+'/environments',{EnvName:'staging',SourceServerId:ServerId,TargetServerId:ServerId,Branch:'main'})
+  assert.equal((await api(app)).components.length,3)
+  assert.equal((await api('dashboard')).stats.Apps,1)
+  const created = await api('v22/apps',{
+    sourceServerId:ServerId, app:{AppCode:'service',DisplayName:'Service',RepoFolder:'service'},
+    components:[{ComponentCode:'api',Kind:'backend',Runtime:'go',HostingMode:'service',EntryPoint:'api.exe'}],
+    environments:[{EnvName:'test',TargetServerId:ServerId,Branch:'main',targets:{api:{
+      DeployRoot:'D:\\apps\\service',BluePort:5301,GreenPort:5302,GatewayPort:5300,SwitchMode:'gateway'
+    }}}]
+  })
+  assert.equal((await api('apps/'+created.AppId)).targets[0].GatewayPort,5300)
+  assert.equal((await api('servers'))[0].Description,'Test')
+  assert.equal((await api('v30/settings')).schema.ok,true)
+  const {registerWorkflow,createJob} = await import('../src/services/jobs.service.js')
+  registerWorkflow('LOCAL_TEST',async ctx => {
+    await ctx.step('Check','local',async()=>ctx.log('Test step executed'))
+    return {verified:true}
+  })
+  const id = await createJob({type:'LOCAL_TEST',title:'Test',appId:AppId,user:{userid:'admin',empid:'admin',name:'Admin'}})
+  let job
+  for(let i=0;i<30;i++) {
+    job = await api('jobs/'+id)
+    if (job.Status==='Succeeded' || job.Status==='Failed') break
+    await new Promise(resolve=>setTimeout(resolve,50))
+  }
+  assert.equal(job.Status,'Succeeded',job.ErrorMessage)
+  assert.equal(job.steps[0].Status,'Succeeded')
+  assert.ok((await api('jobs/'+id+'/logs')).logs.some(row=>row.Line.includes('Test step executed')))
+  for(const path of ['auth/me','apps',app+'/history','jobs','gateway','monitor','v30/settings/ApprovalDirectory','admin/settings','admin/certs','admin/audit','v28/creators','v28/can-create','v27/removed-apps','v30/me','v30/register','v30/register/list','v30/approvals','v30/requests','v30/form/apps','v30/settings','v25/server-notes'])
+    await t.test(path,async()=>{await api(path)})
+})

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="fleetFavBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs>
+  <rect width="64" height="64" rx="14" fill="url(#fleetFavBg)"/>
+  <path d="M15 46 L32 20 L49 46 Z" fill="none" stroke="#c7d2fe" stroke-width="3" stroke-linejoin="round" opacity=".9"/>
+  <path d="M32 50 V31" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M25 37 L32 30 L39 37" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="32" cy="18" r="6" fill="#34d399" stroke="#fff" stroke-width="2.5"/>
+  <circle cx="14" cy="47" r="5.5" fill="#fff"/>
+  <circle cx="50" cy="47" r="5.5" fill="#fff"/>
+</svg>
