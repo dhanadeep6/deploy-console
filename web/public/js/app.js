@@ -211,7 +211,7 @@
       ["#/deploy", "Deploy / Move", ICON.rocket],
       ["#/apps", "Applications", ICON.apps],
       ["#/servers", "Servers", ICON.server],
-      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server],["#/inference","AI inference",ICON.pulse]]:[]),
+      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server],["#/containers","Containers",ICON.apps],["#/inference","AI inference",ICON.pulse]]:[]),
       ...(user().access.globalView || isGA() ? [["#/agents","Agents & Docker",ICON.net]] : []),
       ["#/jobs", "Jobs & Deploy logs", ICON.jobs],
       ["#/monitor", "Monitoring", ICON.pulse],
@@ -235,6 +235,7 @@
   const routes = [
     [/^#\/infrastructure/,infra.render],
     [/^#\/inference/,infra.inference],
+    [/^#\/containers/,infra.containers],
     [/^#\/reviewers/,infra.reviewers],
     [/^#\/dashboard/, viewDashboard],
     [/^#\/deploy/, viewDeploy],

@@ -29,3 +29,11 @@ CREATE TABLE dbo.ApprovalAssignments (
  email NVARCHAR(254), isactive BIT NOT NULL DEFAULT 1, UNIQUE(appn,userempid)
 );
 GO
+
+IF OBJECT_ID('dbo.ContainerApps','U') IS NULL
+CREATE TABLE dbo.ContainerApps (
+ Id VARCHAR(36) PRIMARY KEY,HostId VARCHAR(36) NOT NULL REFERENCES LinuxHosts(Id),
+ AppName VARCHAR(60) NOT NULL,Domain VARCHAR(253) UNIQUE NOT NULL,
+ ConfigCipher NVARCHAR(4000) NOT NULL,CurrentSlot VARCHAR(8),LastStatus VARCHAR(32) NOT NULL
+);
+GO

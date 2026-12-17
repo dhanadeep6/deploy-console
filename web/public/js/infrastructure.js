@@ -74,5 +74,34 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
     document.querySelector('#assign').onclick=()=>form('Assign reviewer',[field('username','Local username'),field('scope','Scope','text','Deployment'),field('level','Approval level','number',1),field('email','Email (optional)'),field('category','Category'),field('type','Type')],async v=>{await api('POST',path,v);route()})
     view.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{if(confirm('Remove assignment for future requests?')){await api('DELETE',path+'/'+b.dataset.remove);route()}})
   }
-  return {render,inference,reviewers}
+  async function containers(view){
+    setHeader('Containers','Docker · Git · HTTPS','<button class="btn primary" id="containerAdd">+ Application</button>')
+    const [hosts,apps]=await Promise.all([get('hosts'),get('containers')])
+    view.innerHTML=`<div class="grid g2">${apps.map(a=>`<article class="card"><h3>${esc(a.AppName)}</h3><p>${esc(a.Domain)} · ${esc(a.CurrentSlot||'No slot')} · ${esc(a.LastStatus)}</p>
+      <div class="row">${['deploy','rollback','logs'].map(op=>`<button class="btn" data-app="${a.Id}" data-op="${op}">${op}</button>`).join('')}</div></article>`).join('')||'<div class="card">Add a container application to deploy from Git or an image.</div>'}</div>`
+    document.querySelector('#containerAdd').onclick=()=>hosts.length?form('Container application',[
+      hostChoice(hosts),field('name','Name (Rust binary name for Rust builds)'),field('domain','Public DNS domain'),field('source','Docker image or public Git HTTPS URL'),field('branch','Git branch','text','main'),field('rust','Generate cached Rust Dockerfile','checkbox',false),field('port','Container port','number',8080),field('health','HTTP health check','text','/health'),field('env','Environment · NAME=value per line','textarea')
+    ],async v=>{
+      const result=await post('containers',v)
+      await route()
+      if(result.hook)setTimeout(()=>show('GitHub push webhook · save secret once',location.origin+'/hooks/github/'+result.id+'\nSecret: '+result.hook),0)
+    },'<p>Use a dedicated Docker host. Deploy provisions Caddy on ports 80 and 443. Point DNS to this host first. These actions bypass Windows release approvals.</p>'):toast('Add a Linux host first','error')
+    view.querySelectorAll('[data-app]').forEach(b=>b.onclick=async()=>{
+      const {app,op}=b.dataset
+      const path='containers/'+app+'/'+op
+      try{
+        if(op==='logs'){
+          const panel=openModal({title:'Live logs · last 100 lines',body:'<pre style="white-space:pre-wrap"></pre>',noFooter:true})
+          const update=async()=>{
+            if(!panel.el.isConnected)return
+            try {panel.el.querySelector('pre').textContent=(await get(path)).logs;setTimeout(update,4000)}
+            catch(e){panel.el.querySelector('pre').textContent=e.message}
+          }
+          return update()
+        }
+        if(confirm('Run '+op+' on this Docker host?')){b.disabled=true;await post(path,{});route()}
+      }catch(e){toast(e.message,'error');b.disabled=false}
+    })
+  }
+  return {render,inference,reviewers,containers}
 }

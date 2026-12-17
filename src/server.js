@@ -1,3 +1,5 @@
+import { pushHook } from './features/linux/containers.js'
+import { wrap } from './middleware/auth.js'
 import { chatHandler } from './features/linux/inference.js'
 import { linux } from './features/linux/routes.js'
 import { requireGlobalAdmin } from './middleware/auth.js'
@@ -33,6 +35,8 @@ import { releaseRouter, publicApprovalRouter } from "./features/release-governan
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", ["loopback"].concat(String(process.env.TRUST_PROXY || "").split(",").map((s) => s.trim()).filter(Boolean)).join(", "));   // v2.12: add the IIS server with TRUST_PROXY in .env
+app.use('/hooks/github',express.json({limit:'2mb',verify(req,res,buf){req.rawBody=buf}}))
+app.post('/hooks/github/:id',wrap(pushHook))
 app.use(express.json({ limit: "15mb" })); // certificate upload is base64 JSON
 app.use(cookieParser());
 app.use((req, res, next) => {

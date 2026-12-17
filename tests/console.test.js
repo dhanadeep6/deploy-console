@@ -76,6 +76,17 @@ test('full console on SQLite', async t => {
     await api('v30/assignments/'+row.id,undefined,200,'DELETE')
     assert.deepEqual(await api('v30/assignments'),[])
   })
+  await t.test('deployment settings encrypt secrets and validate source and DNS',async()=>{
+    const {db}=await import('../src/database/connection.js')
+    const form={host:'lab',name:'demo',domain:'example.org',source:'https://example.org/demo.git',branch:'main',env:'KEY=never-store-cleartext',port:9000,health:'/ready'}
+    await api('linux/containers',{...form,source:'-flag'},400)
+    await api('linux/containers',{...form,domain:'unsafe;'},400)
+    const created=await api('linux/containers',form)
+    const row=await db.one('SELECT * FROM ContainerApps')
+    assert.ok(!row.ConfigCipher.includes('never-store-cleartext'))
+    assert.ok(!row.ConfigCipher.includes(created.hook))
+    assert.equal((await api('linux/containers'))[0].ConfigCipher,undefined)
+  })
   const host={ServerName:'build',HostName:'build.example.org'}
   const {ServerId}=await api('servers',host)
   await api('servers',host,409)
