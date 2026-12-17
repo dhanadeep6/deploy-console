@@ -35,20 +35,20 @@ Both SQL credentials blank selects SQLite automatically. Inventory, releases, au
 
 Create a viewer with `npm run account -- observer viewer`. Use unique lowercase names and access IDs. Account creation refuses overwrites. Revoke an account by removing its `data/user-<name>.json` file. Recreate it to issue a new password. Passwords use salted scrypt hashes. Sessions use signed HTTP-only cookies with an eight-hour default lifetime. Protect data/session.key and any APP_SECRET_KEY because stored secrets depend on them.
 
-SQLite roles come from local accounts. Admins can grant creation allowances under Application creators. For local approvals, create a separate reviewer account and configure the inventory database, for example `INSERT INTO tbl_DefaultUsers (userempid) VALUES ('reviewer');`. Review Approval settings before enabling approvals and email. Fresh SQLite installations default to mail off.
+SQLite roles come from local accounts. Admins can grant creation allowances under Application creators. Assign local reviewers under **Reviewers**. Existing SQLite approval assignments migrate at startup. Review Approval settings before enabling approvals and email.
 
 ### SQL Server
 
 Copy .env.example to .env. Set SQL_SERVER, SQL_PORT, SQL_USER and SQL_PASSWORD. Use a trusted TLS certificate. Set SQL_APP_DATABASE and SQL_DATABASE to DeployConsole. Set APP_SECRET_KEY to a persistent random secret generated with `node -p "require('node:crypto').randomBytes(48).toString('hex')"`.
 
-On a fresh database run the scripts in [database/sql-server](../database/sql-server) in numeric order, 01 through 05. The agent store also creates dbo.ConsoleJobs at startup. SQL Server uses local authentication with database access grants. Create a local account with `npm run account -- operator viewer 1001` and grant the matching access ID in DeployConsole.
+On a fresh database run the scripts in [database/sql-server](../database/sql-server) in numeric order, 01 through 06. The agent store also creates dbo.ConsoleJobs at startup. SQL Server uses local authentication with database access grants. Create a local account with `npm run account -- operator viewer 1001` and grant the matching access ID in DeployConsole.
 
 ```sql
 INSERT dbo.ConsoleAccess (APPN, ROLE, USR, STS)
 VALUES ('Deployment:all', 'Admin', '1001', 1);
 ```
 
-Use `Deployment:<app-code>` for a scoped grant. Optional SQL approvals require a directory matching [the approver adapter](../src/features/release-governance/approvers.js).
+Use `Deployment:<app-code>` for a scoped grant. Run migration 06 before updating an existing SQL Server instance. Recreate reviewer assignments under **Reviewers**. Historical decisions stay in place.
 
 ## Docker Compose
 

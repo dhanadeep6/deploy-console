@@ -1,6 +1,8 @@
 import crypto from "node:crypto";
 import { config } from "../config.js";
 
+if (process.env.DATA_ENCRYPTION_KEY && process.env.DATA_ENCRYPTION_KEY.length < 32)
+  throw Error('DATA_ENCRYPTION_KEY needs at least 32 characters')
 const legacyKey = crypto.createHash("sha256").update(config.secret).digest();
 const key = crypto.hkdfSync("sha256",process.env.DATA_ENCRYPTION_KEY || config.secret,"deploy-console","storage-v2",32);
 export function unseal(value) {

@@ -47,7 +47,7 @@ export const quote = value => "'"+String(value).replaceAll("'","'\\''")+"'"
 
 export async function provision(body,save) {
   const {username,password,privateKey,fingerprint,install}=body
-  if(!/^[a-z_][a-z0-9_-]{0,31}$/.test(username||'') || !fingerprint ||
+  if(typeof username!=='string'||(password&&typeof password!=='string')||(privateKey&&typeof privateKey!=='string')||!/^[a-z_][a-z0-9_-]{0,31}$/.test(username||'') || !fingerprint ||
     !!password===!!privateKey || /[\r\n]/.test(password||'')) throw Error('Provide one authentication method and a confirmed host key')
   const admin=await connect(body,{username,...(password?{password}:{privateKey})},fingerprint)
   try {
@@ -56,7 +56,7 @@ export async function provision(body,save) {
     const pair=ssh.utils.generateKeyPairSync('ed25519')
     const script=[
       'set -eu',
-      'if ! id deploy >/dev/null 2>&1; then useradd --create-home --shell /bin/bash deploy; fi',
+      'if id deploy >/dev/null 2>&1; then test -f /var/lib/deploy-console/managed-user; else useradd --create-home --shell /bin/bash deploy; install -d -m 700 /var/lib/deploy-console; touch /var/lib/deploy-console/managed-user; fi',
       'test "$(id -u deploy)" != 0',
       'test "$(getent passwd deploy | cut -d: -f6)" = /home/deploy',
       'runuser -u deploy -- sh -c '+quote('set -eu; cd /home/deploy; umask 077; mkdir -p .ssh; chmod 700 .ssh; echo '+quote(pair.public)+' >> .ssh/authorized_keys; chmod 600 .ssh/authorized_keys')

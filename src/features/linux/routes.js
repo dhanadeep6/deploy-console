@@ -12,6 +12,8 @@ export const route=fn=>async(req,res)=>{
   try { res.json(await fn(req)) }
   catch(e) {
     await audit(req,'INFRA_FAILURE',{outcome:'Error',details:{operation:req.route.path}})
+    if(req.route.path==='/enroll' && !['Inspect and confirm the SSH fingerprint again','Host already enrolled','Already provisioning','Provisioning supports Ubuntu and Debian','Host key changed. Verify the fingerprint independently.'].includes(e.message))
+      return res.status(400).json({error:'Provisioning failed. Check SSH credentials, OS and sudo access. Inspect the fingerprint before retrying.'})
     res.status(400).json({error:e.code?'Operation failed. Check configuration and existing records.':e.message})
   }
 }
@@ -59,9 +61,9 @@ export async function remote(id,fn) {
 }
 linux.get('/hosts/:id/status',route(req=>remote(req.params.id,async c=>({
   summary:await execute(c,`uptime
+LC_ALL=C top -bn2 -d 0.3 | grep -i 'cpu(s)' | tail -1
 free -h | head -2
 df -h /
 docker version --format '{{.Server.Version}}' 2>/dev/null || echo 'Docker unavailable'
 docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null || true`)
 }))))
-

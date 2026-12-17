@@ -1,0 +1,10 @@
+# Run this gateway on the console host. Replace the hostname first.
+inference.example.org {
+  handle /v1/chat/completions {
+    request_body {
+      max_size 128KB
+    }
+    reverse_proxy 127.0.0.1:8795
+  }
+  respond 404
+}

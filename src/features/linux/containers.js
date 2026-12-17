@@ -7,7 +7,7 @@ import {quote,execute} from './ssh.js'
 const busy=new Set()
 export function validateApp(input) {
   const {name,source,branch,domain,port,health,env='',rust=false}=input
-  if(!/^[a-z][a-z0-9-]{0,58}$/.test(name)||!name||typeof domain!=='string'||
+  if(typeof name!=='string'||typeof health!=='string'||typeof source!=='string'||typeof branch!=='string'||!/^[a-z][a-z0-9-]{0,58}$/.test(name)||!name||typeof domain!=='string'||
     !/^(?:[a-z0-9][a-z0-9-]{0,61}[a-z0-9]?\.)+[a-z]{2,63}$/.test(domain)||domain.length>253||
     !Number.isInteger(port)||port<1||port>65535||!/^\/[a-zA-Z0-9_./-]*$/.test(health))throw Error('Check app name, DNS domain, port and health path')
   const git=source?.startsWith('https://')
@@ -44,7 +44,7 @@ async function deploy(row,rollback=false) {
         if(cfg.git){
           image=container+':latest'
           const rust=cfg.rust?'printf %s '+quote(rustfile.replace('COPY . .','COPY . .\nENV BIN='+row.AppName))+' > Dockerfile; ':''
-          await run('dir=$(mktemp -d); trap \'rm -rf "$dir"\' EXIT; GIT_TERMINAL_PROMPT=0 git clone --depth=1 --branch '+quote(cfg.branch)+' -- '+quote(cfg.source)+' "$dir"; cd "$dir"; '+rust+'DOCKER_BUILDKIT=1 docker build -t '+image+' .')
+          await run('dir=$(mktemp -d); trap \'rm -rf "$dir"\' EXIT; GIT_TERMINAL_PROMPT=0 git clone --depth=1 --branch '+quote(cfg.branch)+' -- '+quote(cfg.source)+' "$dir"; cd "$dir"; '+(rust?'rm -f Dockerfile; ':'')+rust+'DOCKER_BUILDKIT=1 docker build -t '+image+' .')
         } else await run('docker pull '+quote(image))
         await run('docker rm -f '+container+' >/dev/null 2>&1 || true; docker run -d --restart unless-stopped --network dc-web --name '+container+' --env-file /dev/stdin '+quote(image),cfg.env+'\n')
       }else await run('docker start '+container)

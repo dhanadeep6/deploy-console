@@ -13,3 +13,13 @@ Provide the affected revision, operating system, storage mode, observed impact a
 - Revoke exposed agent tokens and accounts promptly. Plan session-key rotation carefully because encrypted settings depend on the key.
 
 The test suite uses isolated local state. It does not certify production readiness or cover every platform integration.
+
+## Infrastructure trust boundaries
+
+Only use dedicated, trusted SSH hosts. Independently verify host keys. Treat Docker access as host administrator access. Do not enroll untrusted hosts or deploy untrusted repositories. Enrollment can leave a public key behind after a failed verification. Review authorized_keys before retrying.
+
+Use a dedicated DATA_ENCRYPTION_KEY before first use. New deployment keys, app configuration and Windows job parameters use authenticated encryption. Legacy plaintext data is not retroactively rewritten. The server hashes new agent tokens and model API keys. The agent configuration still contains the bearer credential, so restrict its file permissions. Protect environment files, keys, Docker metadata, agent configuration, snapshots and logs separately. Application logs may contain sensitive values even with literal redaction.
+
+Use HTTPS and a trusted reverse proxy that replaces inbound forwarding headers. Block direct network access to the console port. Restrict the general dashboard to the management network. Only route the chat endpoint to API consumers. Avoid request-body logging. Set proxy rate and size limits before accepting untrusted traffic.
+
+Container deployments and AI launches are separate from Windows release approval policies. Grant these permissions only to operators trusted to run code on all enrolled hosts. Remove platform grants and reviewer assignments before reusing usernames or access IDs.

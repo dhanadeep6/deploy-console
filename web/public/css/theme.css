@@ -460,3 +460,16 @@ html[data-theme="dark"] .card[data-state="New"] { border-top-color: #f59e0b; }
 /* fleet-HIDE-VERSION */
 .sidebar .brand small { display: none !important; }
 .sidebar .brand h1 { margin: 0; }
+
+.sidebar .nav { min-height:0; overflow-y:auto; flex:1; padding-right:4px; }
+.sidebar .side-foot,.sidebar .brand { flex-shrink:0; }
+@media (max-width:800px) {
+  .shell .sidebar { display:flex; position:static; height:auto; padding:10px; }
+  .sidebar .nav { flex-direction:row; overflow-x:auto; flex:auto; gap:4px; }
+  .sidebar .nav a { white-space:nowrap; flex-shrink:0; }
+  .sidebar .nav .sep { display:none; }
+  .sidebar .side-foot { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0; padding:4px; }
+  .main .topbar { flex-wrap:wrap; height:auto; gap:8px; }
+  .main .content { padding:12px; }
+  .shell .main { min-width:0; }
+}

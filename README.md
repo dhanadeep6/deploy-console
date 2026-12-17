@@ -2,7 +2,7 @@
 
 Created by **VANKAYALAPATI DHANA DEEP** · [@dhanadeep6](https://github.com/dhanadeep6) · [MIT License](LICENSE)
 
-Deploy Console is a self-hosted dashboard for deploying Node.js, Python and Go applications across a network. Manage servers, review releases and track deployments from one place. Start with SQLite or connect to SQL Server.
+Deploy Console is a self-hosted dashboard for deploying Node.js, Python, Go and Rust applications across a network. Manage servers, review releases and track deployments from one place. Start with SQLite or connect to SQL Server.
 
 ## Why I built it
 
@@ -33,6 +33,18 @@ The account command prints a generated password once. Save it privately. The sta
 | Review rollouts and failures | Jobs & Deploy logs, Monitoring, Gateway and Server logs |
 | Review approvals and evidence | Release Requests, Approvals and Release Register |
 | Run approved commands on independent hosts | Agents & Docker |
+
+## Linux, cloud and model hosting
+
+Read the [infrastructure guide](docs/infrastructure.md) before connecting a staging host. The new integrations require live infrastructure validation.
+
+| Screen | Function |
+| --- | --- |
+| Linux & cloud | Import EC2 or Azure inventory, confirm an SSH fingerprint and provision a server |
+| Containers | Deploy an image or Git repository, check health, inspect logs and switch slots |
+| AI inference | Launch Ollama or vLLM, issue expiring API keys and track request and token usage |
+| Users & roles | Delegate infrastructure capabilities to local accounts |
+| Reviewers | Assign release reviewers without an external directory |
 
 ## Deployment paths
 

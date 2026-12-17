@@ -10,7 +10,7 @@ const integer=(n,max)=>Number.isInteger(n)&&n>0&&n<=max
 const day=()=>new Date().toISOString().slice(0,10)
 
 export function launchCommand({engine,model,port,id}) {
-  if(!['ollama','vllm'].includes(engine)||!integer(port,65535)||port<1024||
+  if(typeof model!=='string'||!['ollama','vllm'].includes(engine)||!integer(port,65535)||port<1024||
     !/^[a-zA-Z0-9][a-zA-Z0-9_:./-]{0,127}$/.test(model)||model.includes('..')||!/^[0-9a-f-]{36}$/.test(id))
     throw Error('Check model name, engine and port')
   const name='dc-ai-'+id
@@ -51,12 +51,15 @@ linux.post('/keys/:id/revoke',route(async req=>{
 }))
 
 function infer(model,payload) {
-  return remote(model.HostId,client=>new Promise((resolve,reject)=>{
+  return remote(model.HostId,client=>sendThroughTunnel(client,model.Port,payload))
+}
+export function sendThroughTunnel(client,port,payload){
+  return new Promise((resolve,reject)=>{
     const body=JSON.stringify(payload)
     const request=http.request({
-      host:'127.0.0.1',port:model.Port,path:'/v1/chat/completions',method:'POST',
+      host:'127.0.0.1',port,path:'/v1/chat/completions',method:'POST',
       headers:{'Content-Type':'application/json','Content-Length':Buffer.byteLength(body)},
-      createConnection:(_opts,done)=>{client.forwardOut('127.0.0.1',0,'127.0.0.1',model.Port,done)},
+      createConnection:(_opts,done)=>{client.forwardOut('127.0.0.1',0,'127.0.0.1',port,done)},
       signal:AbortSignal.timeout(180000)
     },res=>{
       let raw=''
@@ -71,7 +74,7 @@ function infer(model,payload) {
     })
     request.on('error',reject)
     request.end(body)
-  }))
+  })
 }
 export function chatHandler(send=infer) {
   return async(req,res)=>{
