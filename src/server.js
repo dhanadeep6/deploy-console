@@ -1,3 +1,4 @@
+import { chatHandler } from './features/linux/inference.js'
 import { linux } from './features/linux/routes.js'
 import { requireGlobalAdmin } from './middleware/auth.js'
 import { mountAgents } from './routes/agents.routes.js'
@@ -42,6 +43,7 @@ app.use((req, res, next) => {
 });
 
 async function mountRoutes() {
+  app.post('/v1/chat/completions',chatHandler())
   const agents = await mountAgents(app)
   app.locals.agents = agents
 

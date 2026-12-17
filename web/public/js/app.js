@@ -211,7 +211,7 @@
       ["#/deploy", "Deploy / Move", ICON.rocket],
       ["#/apps", "Applications", ICON.apps],
       ["#/servers", "Servers", ICON.server],
-      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server]]:[]),
+      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server],["#/inference","AI inference",ICON.pulse]]:[]),
       ...(user().access.globalView || isGA() ? [["#/agents","Agents & Docker",ICON.net]] : []),
       ["#/jobs", "Jobs & Deploy logs", ICON.jobs],
       ["#/monitor", "Monitoring", ICON.pulse],
@@ -234,6 +234,7 @@
   const infra = window.infrastructure({api,esc,fields,openModal,toast,route,isGA,setHeader})
   const routes = [
     [/^#\/infrastructure/,infra.render],
+    [/^#\/inference/,infra.inference],
     [/^#\/dashboard/, viewDashboard],
     [/^#\/deploy/, viewDeploy],
     [/^#\/apps\/(\d+)/, viewApp],

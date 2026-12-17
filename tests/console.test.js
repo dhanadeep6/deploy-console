@@ -41,6 +41,32 @@ test('full console on SQLite', async t => {
   await api('linux/inspect',{host:'invalid'},400)
   await api('linux/enroll',{confirmed:true},400)
   assert.deepEqual(await api('linux/hosts'),[])
+  await t.test('model-bound access, metering, daily cap and revocation',async()=>{
+    const {db}=await import('../src/database/connection.js')
+    const {chatHandler,launchCommand}=await import('../src/features/linux/inference.js')
+    assert.throws(()=>launchCommand({model:';exit',engine:'ollama',port:8000,id:crypto.randomUUID()}))
+    assert.match(launchCommand({model:'qwen',engine:'ollama',port:8000,id:crypto.randomUUID()}),/127.0.0.1:8000/)
+    await db.query("INSERT INTO LinuxHosts VALUES ('lab','127.0.0.1',22,'ubuntu','test','test')")
+    await db.query("INSERT INTO HostedModels VALUES ('demo','lab','ollama','demo',8050)")
+    const {token,id}=await api('linux/keys',{label:'test',model:'demo',limit:1,output:40,days:1})
+    assert.ok(token)
+    const chat=chatHandler(async()=>({usage:{total_tokens:13}}))
+    async function request(model='demo',max_tokens=10,secure=true){
+      let status=200
+      await chat({secure,headers:{authorization:'Bearer '+token},body:{model,max_tokens,messages:[{role:'user',content:'hello'}]}},
+        {set(){},status(n){status=n;return this},json(){}})
+      return status
+    }
+    assert.equal(await request('demo',10,false),403)
+    assert.equal(await request('other'),403)
+    assert.equal(await request('demo',41),400)
+    assert.deepEqual((await Promise.all([request(),request()])).sort(),[200,429])
+    const list=await api('linux/models')
+    assert.equal(list.keys[0].Tokens,13)
+    assert.ok(!JSON.stringify(list).includes(token))
+    await api('linux/keys/'+id+'/revoke',{})
+    assert.equal(await request(),401)
+  })
   const host={ServerName:'build',HostName:'build.example.org'}
   const {ServerId}=await api('servers',host)
   await api('servers',host,409)
