@@ -32,6 +32,9 @@ function translate(text) {
 export function openInventory() {
   const db = new DatabaseSync(join(data,'inventory.sqlite'))
   db.exec('PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;')
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tbl_DefaultUsers'").get() &&
+      !db.prepare("SELECT 1 FROM sqlite_master WHERE name='ApprovalAssignments'").get())
+    db.exec('ALTER TABLE tbl_DefaultUsers RENAME TO ApprovalAssignments')
   db.exec(readFileSync(new URL('../../database/sqlite/schema.sql',import.meta.url),'utf8'))
   db.function('csv_json', value => JSON.stringify(String(value ?? '').split(',')))
   db.function('left_text', (s,n) => s?.slice(0,n) ?? null)

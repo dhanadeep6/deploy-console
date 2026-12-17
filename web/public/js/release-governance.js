@@ -430,7 +430,7 @@
         <div class="card v30-sticky"><h3>How approval works</h3>
           <div class="steps small">
             <div class="step"><span class="n">1</span>Save as draft and attach the test evidence</div>
-            <div class="step"><span class="n">2</span>Submit – approvers come from <code>ApprovalDirectory.dbo.tbl_DefaultUsers</code>, level by level (sno)</div>
+            <div class="step"><span class="n">2</span>Submit – approvers come from <code>local approval assignments</code>, level by level (sno)</div>
             <div class="step"><span class="n">3</span>Each approver gets a personal e-mail link (token) and signs in with their own account</div>
             <div class="step"><span class="n">4</span>When every level approves, you deploy from the request – blue/green, zero downtime</div>
             <div class="step"><span class="n">5</span>Version, approvals and documents are kept in the Release Register</div>
@@ -555,7 +555,7 @@
         </div>
         <div>
           <div class="card"><h3><span>Approval</span>${r.TotalLevels ? `<span class="tiny muted">${r.ApprovalMode === "all" ? "all approvers per level" : "one approver per level"}</span>` : ""}</h3>
-            ${levels.length ? levels.map((lv) => levelBox(lv, r)).join("") : `<div class="muted small">Approvers are taken from <code>ApprovalDirectory.dbo.tbl_DefaultUsers</code> when the request is submitted.</div>`}
+            ${levels.length ? levels.map((lv) => levelBox(lv, r)).join("") : `<div class="muted small">Approvers are taken from <code>local approval assignments</code> when the request is submitted.</div>`}
             ${can.decide ? `<div class="v30-decide"><div class="field"><label>Comment <span class="tiny muted">(required to reject)</span></label><textarea id="dComment" placeholder="Optional note for the requester"></textarea></div>
               <div class="row"><button class="btn v30-ok" id="dApprove" type="button">Approve level ${r.CurrentLevel}</button><button class="btn danger" id="dReject" type="button">Reject</button></div></div>` : ""}
             ${can.remind ? `<button class="btn sm" id="aRemind" type="button" style="margin-top:10px">Re-send approval e-mails (new links)</button>` : ""}
@@ -749,10 +749,10 @@
           ${ok(v.V30ApprovalEnforce === "1", "Enforcement is ON - production needs an approved request", "Enforcement is OFF - production can be deployed directly")}
           ${ok(!!v.V30PublicUrl, `E-mail links use ${esc(d.publicUrl)}`, `Public URL not set - links use ${esc(d.publicUrl)}`)}
         </div>
-        <form class="card" id="setForm"><h3>Approvers (ApprovalDirectory.dbo.tbl_DefaultUsers)</h3>
+        <form class="card" id="setForm"><h3>Approvers (local approval assignments)</h3>
           <div class="info-box small" style="margin-bottom:12px">Read-only. Rows with <code>isactive = 1</code> and <code>appn</code> = the value below are the default approvers. Rows with <code>appn = &lt;value&gt;:&lt;AppCode&gt;</code> replace them for that one application. <b>sno</b> is the level order (same sno = same level).</div>
           <div class="form-grid">
-            ${fld("V30ApproverDb", "Database", v)}${fld("V30ApproverAppn", "appn value", v)}
+            ${fld("V30ApproverAppn", "appn value", v)}
             ${fld("V30ApproverCategory", "Catgry filter (optional)", v)}${fld("V30ApproverType", "type filter (optional)", v)}
             ${sel("V30ApprovalMode", "Per level", v, [["any", "One approver per level is enough"], ["all", "Every approver of the level"]])}
             ${sel("V30AllowSelfApproval", "Requester may approve own request", v, [["0", "No (recommended)"], ["1", "Yes"]])}
@@ -779,7 +779,7 @@
         <div class="card"><h3>Preview approvers for an application</h3>
           <div class="row"><input type="text" id="pvApp" placeholder="App code, e.g. portal" style="width:200px" /><input type="text" id="pvReq" placeholder="Requester emp id (optional)" style="width:190px" /><button class="btn" type="button" id="pvGo">Preview</button></div>
           <div id="pvOut" style="margin-top:12px"></div></div>
-        <div class="card"><h3>What is in tbl_DefaultUsers</h3><div id="pxOut"><button class="btn sm" type="button" id="pxGo">Load overview (read-only)</button></div></div>
+        <div class="card"><h3>Approval assignments</h3><a class="btn" href="#/reviewers">Manage reviewers</a><div id="pxOut"><button class="btn sm" type="button" id="pxGo">Load overview</button></div></div>
         <div class="card"><h3>Test e-mail</h3>
           <div class="row"><input type="text" id="tmTo" placeholder="recipient@example.org" value="${esc(v.V30MailTestTo)}" style="width:260px" /><button class="btn" type="button" id="tmGo">Send test</button></div>
           <div class="tiny muted" style="margin-top:6px">Uses the saved SMTP settings. Save first if you changed them.</div><div id="tmOut" class="small" style="margin-top:8px"></div></div>
@@ -800,7 +800,7 @@
         const x = await api("GET", `/settings/approvers?${p}`);
         out.innerHTML = x.levels.length ? `<div class="tiny muted" style="margin-bottom:8px">Source rows: <code>appn = ${esc(x.source)}</code>${x.removedRequester ? " · requester removed" : ""}${x.emptyLevels.length ? ` · <span style="color:var(--err)">level(s) with sno ${x.emptyLevels.join(", ")} would be empty → submit blocked</span>` : ""}</div>` +
           x.levels.map((l) => `<div class="v30-level"><b class="small">Level ${l.level}</b> <span class="tiny muted">sno ${esc(l.sno)}</span>${l.approvers.map((a) => `<div class="v30-approver"><div class="v30-avatar">${esc((a.email || a.empid).slice(0, 1).toUpperCase())}</div><div><div class="small"><b>${esc(a.name || a.empid)}</b> <span class="tiny muted">${esc(a.empid)}</span></div><div class="tiny muted">${esc([a.desg, a.dept, a.category].filter(Boolean).join(" · "))} · ${esc(a.email || "NO E-MAIL")}</div></div></div>`).join("")}</div>`).join("")
-          : `<div class="warn-box">No approvers found. Check appn / Catgry / type, or add rows to tbl_DefaultUsers.</div>`;
+          : `<div class="warn-box">No approvers found. Check appn / Catgry / type, or add rows to approval assignments.</div>`;
       } catch (e) { out.innerHTML = `<div class="err-box">${esc(e.message)}</div>`; }
     });
     $("#pxGo").addEventListener("click", async () => {

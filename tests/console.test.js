@@ -67,6 +67,15 @@ test('full console on SQLite', async t => {
     await api('linux/keys/'+id+'/revoke',{})
     assert.equal(await request(),401)
   })
+  await t.test('local reviewer scopes and self-approval exclusion',async()=>{
+    const {resolveApprovers}=await import('../src/features/release-governance/approvers.js')
+    await api('v30/assignments',{username:'viewer',scope:'Deployment',level:1})
+    assert.equal((await resolveApprovers({},'demo','viewer')).levels.length,0)
+    assert.equal((await resolveApprovers({},'demo','admin')).levels.length,1)
+    const [row]=await api('v30/assignments')
+    await api('v30/assignments/'+row.id,undefined,200,'DELETE')
+    assert.deepEqual(await api('v30/assignments'),[])
+  })
   const host={ServerName:'build',HostName:'build.example.org'}
   const {ServerId}=await api('servers',host)
   await api('servers',host,409)

@@ -4,7 +4,6 @@ import { db } from "../../database/connection.js";
 export const V30_DEFAULTS = {
   V30ApprovalEnforce: "0",
   V30PublicUrl: "",
-  V30ApproverDb: "ApprovalDirectory",
   V30ApproverAppn: "Deployment",
   V30ApproverCategory: "",
   V30ApproverType: "",
@@ -34,7 +33,6 @@ const RULES = {
     if (!/^https?:\/\/[^\s"'<>]+$/i.test(v)) throw bad("Public URL must start with http:// or https://");
     return v.endsWith("/") ? v : v + "/";
   },
-  V30ApproverDb: (v) => { if (!/^[A-Za-z0-9_]{1,128}$/.test(v)) throw bad("Approver database: letters, numbers and _ only"); return v; },
   V30ApproverAppn: (v) => { if (!v || v.length > 100) throw bad("Approver appn is required (max 100)"); return v; },
   V30ApproverCategory: (v) => maxLen(v, 400),
   V30ApproverType: (v) => maxLen(v, 10),

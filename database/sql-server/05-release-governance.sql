@@ -5,7 +5,7 @@
    Adds     : production release requests, multi-level approvals with tokens,
               evidence documents, request timeline, version label on releases,
               Go runtime for components, v3.0 settings.
-   Reads    : ApprovalDirectory.dbo.tbl_DefaultUsers (approvers)  - SELECT only, never modified
+   Reads    : dbo.ApprovalAssignments (approvers)  - SELECT only, never modified
    Safe     : re-runnable. Existing tables and rows are not changed, except:
                 - two NULL columns are added to dbo.tbl_Release
                 - the Runtime check constraint on dbo.tbl_AppComponent is widened
@@ -74,8 +74,8 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_RR_Job')
 GO
 
 /* ---------------------------------------------------------------------
-   2. Approvals - approver snapshot taken from ApprovalDirectory.dbo.tbl_DefaultUsers
-      at submit time. Level = order of tbl_DefaultUsers.sno (ascending).
+   2. Approvals - approver snapshot taken from dbo.ApprovalAssignments
+      at submit time. Level = order of ApprovalAssignments.sno (ascending).
       Only the SHA-256 hash of an approval token is stored.
    --------------------------------------------------------------------- */
 IF OBJECT_ID(N'dbo.tbl_ReleaseApproval', N'U') IS NULL
@@ -88,7 +88,7 @@ CREATE TABLE dbo.tbl_ReleaseApproval (
     ApproverDesg     NVARCHAR(400)  NULL,
     ApproverDept     NVARCHAR(400)  NULL,
     Category         NVARCHAR(400)  NULL,
-    SourceRowId      INT            NULL,                 -- ApprovalDirectory.dbo.tbl_DefaultUsers.id
+    SourceRowId      INT            NULL,                 -- dbo.ApprovalAssignments.id
     TokenHash        CHAR(64)       NULL,
     TokenExpiresAt   DATETIME2(0)   NULL,
     NotifiedAt       DATETIME2(0)   NULL,
@@ -221,8 +221,7 @@ MERGE dbo.tbl_Setting AS t
 USING (VALUES
     (N'V30ApprovalEnforce',    N'0',                         N'1 = production deployments need an approved release request'),
     (N'V30PublicUrl',          N'',                          N'Console address used in e-mail links, e.g. https://deploy.example.org/deployconsole/'),
-    (N'V30ApproverDb',         N'ApprovalDirectory',                    N'Database that holds dbo.tbl_DefaultUsers'),
-    (N'V30ApproverAppn',       N'Deployment',                N'tbl_DefaultUsers.appn for approvers. Rows with appn = <value>:<AppCode> override the default rows for that app'),
+    (N'V30ApproverAppn',       N'Deployment',                N'ApprovalAssignments.appn for approvers. Rows with appn = <value>:<AppCode> override the default rows for that app'),
     (N'V30ApproverCategory',   N'',                          N'Optional: only rows with this Catgry'),
     (N'V30ApproverType',       N'',                          N'Optional: only rows with this type'),
     (N'V30ApprovalMode',       N'any',                       N'any = one approver per level is enough, all = every approver of the level'),
@@ -242,28 +241,4 @@ USING (VALUES
 ) AS s (SettingKey, SettingValue, Description)
 ON t.SettingKey = s.SettingKey
 WHEN NOT MATCHED THEN INSERT (SettingKey, SettingValue, Description) VALUES (s.SettingKey, s.SettingValue, s.Description);
-GO
-
-/* ---------------------------------------------------------------------
-   8. Read-only helper: what is in ApprovalDirectory.dbo.tbl_DefaultUsers?
-      Run this block on its own to decide V30ApproverAppn / Category / Type.
-   --------------------------------------------------------------------- */
-/*
-SELECT LTRIM(RTRIM(appn)) AS appn, LTRIM(RTRIM(Catgry)) AS Catgry, LTRIM(RTRIM(type)) AS type,
-       COUNT(*) AS rows_total, SUM(CASE WHEN isactive = 1 THEN 1 ELSE 0 END) AS rows_active
-  FROM ApprovalDirectory.dbo.tbl_DefaultUsers
- GROUP BY LTRIM(RTRIM(appn)), LTRIM(RTRIM(Catgry)), LTRIM(RTRIM(type))
- ORDER BY appn, Catgry, type;
-*/
-
-/* ---------------------------------------------------------------------
-   9. Permissions - only needed when the console does NOT log in as sa
-   --------------------------------------------------------------------- */
-/*
-USE ApprovalDirectory;
-CREATE USER fleet_deploy FOR LOGIN fleet_deploy;   -- skip if it already exists
-GRANT SELECT ON dbo.tbl_DefaultUsers TO fleet_deploy;
-*/
-
-PRINT N'Deploy Console v3.0 release governance schema ready.';
 GO

@@ -1,60 +1,14 @@
-/* Deploy Console v3.0 - approvers from ApprovalDirectory.dbo.tbl_DefaultUsers (read-only)
- *
- * Columns used: id, appn, Catgry, dept, sno, Desg, type, userempid, email, isactive
- *   appn  = <V30ApproverAppn>            -> default approvers for every application
- *   appn  = <V30ApproverAppn>:<AppCode>  -> approvers for that application only (override the default rows)
- *   sno   = approval order. Rows with the same sno form one level; lower sno is approved first.
- *   Catgry / type = optional filters (Approval settings).
- * Optional separate connection: ApprovalDirectory_SQL_SERVER / ApprovalDirectory_SQL_INSTANCE / ApprovalDirectory_SQL_PORT /
- * ApprovalDirectory_SQL_USER / ApprovalDirectory_SQL_PASSWORD in .env. Without them the existing DeployConsole connection
- * is used with a three-part name ([ApprovalDirectory].dbo.tbl_DefaultUsers) - same SQL instance.
- */
-import sql from "mssql";
 import { db } from "../../database/connection.js";
-import { config } from "../../config.js";
-
-let ApprovalDirectoryPool = null;
-
-async function runApprovalDirectory(text, params) {
-  if (process.env.ApprovalDirectory_SQL_SERVER) {
-    if (!ApprovalDirectoryPool) {
-      ApprovalDirectoryPool = await new sql.ConnectionPool({
-        server: process.env.ApprovalDirectory_SQL_SERVER,
-        port: process.env.ApprovalDirectory_SQL_PORT ? Number(process.env.ApprovalDirectory_SQL_PORT) : undefined,
-        user: process.env.ApprovalDirectory_SQL_USER || config.sql.user,
-        password: process.env.ApprovalDirectory_SQL_PASSWORD || config.sql.password,
-        database: process.env.ApprovalDirectory_SQL_DATABASE || "ApprovalDirectory",
-        options: {
-          instanceName: process.env.ApprovalDirectory_SQL_PORT ? undefined : (process.env.ApprovalDirectory_SQL_INSTANCE || undefined),
-          encrypt: config.sql.encrypt, trustServerCertificate: config.sql.trustCert, enableArithAbort: true,
-        },
-        pool: { max: 4, min: 0, idleTimeoutMillis: 30000 },
-      }).connect();
-      ApprovalDirectoryPool.on("error", (e) => console.error("ApprovalDirectory pool error:", e.message));
-    }
-    const req = ApprovalDirectoryPool.request();
-    for (const [k, v] of Object.entries(params || {})) req.input(k, v);
-    return (await req.query(text)).recordset;
-  }
-  return (await db.access(text, params)).recordset;
-}
-
-function tableName(settings) {
-  if (db.sqlite && !process.env.ApprovalDirectory_SQL_SERVER) return 'tbl_DefaultUsers'
-  const dbName = String(settings.V30ApproverDb || "ApprovalDirectory");
-  if (!/^[A-Za-z0-9_]{1,128}$/.test(dbName)) throw new Error("Invalid approver database name");
-  return process.env.ApprovalDirectory_SQL_SERVER ? "dbo.tbl_DefaultUsers" : `[${dbName}].dbo.tbl_DefaultUsers`;
-}
 
 const trim = (v) => (v == null ? "" : String(v).trim());
 
 /** Raw active rows for the app (default + app-specific), filters applied */
 export async function fetchApproverRows(settings, appCode) {
   const base = trim(settings.V30ApproverAppn) || "Deployment";
-  return runApprovalDirectory(
+  return db.rows(
     `SELECT id, LTRIM(RTRIM(appn)) AS appn, LTRIM(RTRIM(Catgry)) AS Catgry, LTRIM(RTRIM(dept)) AS dept,
             sno, LTRIM(RTRIM(Desg)) AS Desg, LTRIM(RTRIM(type)) AS type, userempid, LTRIM(RTRIM(email)) AS email
-       FROM ${tableName(settings)}
+       FROM dbo.ApprovalAssignments
       WHERE isactive = 1
         AND LTRIM(RTRIM(appn)) IN (@a1, @a2)
         AND (@cat = N'' OR LTRIM(RTRIM(Catgry)) = @cat)
@@ -112,18 +66,18 @@ export async function resolveApprovers(settings, appCode, requesterEmpId) {
 }
 
 /** Read-only overview of the table, for the settings page */
-export async function ApprovalDirectoryOverview(settings) {
-  return runApprovalDirectory(
+export async function assignmentOverview(settings) {
+  return db.rows(
     `SELECT LTRIM(RTRIM(appn)) AS appn, LTRIM(RTRIM(Catgry)) AS Catgry, LTRIM(RTRIM(type)) AS type,
             COUNT(*) AS RowsTotal, SUM(CASE WHEN isactive = 1 THEN 1 ELSE 0 END) AS RowsActive
-       FROM ${tableName(settings)}
+       FROM dbo.ApprovalAssignments
       GROUP BY LTRIM(RTRIM(appn)), LTRIM(RTRIM(Catgry)), LTRIM(RTRIM(type))
       ORDER BY appn, Catgry, type`,
     {}
   );
 }
 
-/** "alex.smith@x" -> "Alex Smith" (no name column in tbl_DefaultUsers) */
+/** "alex.smith@x" -> "Alex Smith" (no name column in ApprovalAssignments) */
 export function nameFromEmail(email) {
   const local = String(email || "").split("@")[0];
   if (!local) return "";

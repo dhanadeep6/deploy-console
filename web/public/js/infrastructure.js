@@ -66,5 +66,13 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
       if(confirm('Revoke this token immediately?')){await post('keys/'+b.dataset.revoke+'/revoke',{});route()}
     })
   }
-  return {render,inference}
+  async function reviewers(view){
+    const path='/api/v30/assignments'
+    const rows=await api('GET',path)
+    setHeader('Reviewers','Local release approval assignments','<button class="btn primary" id="assign">+ Assign reviewer</button>')
+    view.innerHTML=`<div class="card"><p>Use Deployment for the default group or Deployment:app-code for a specific application. Application assignments override defaults.</p><table class="t"><thead><tr><th>Scope</th><th>Account ID</th><th>Level</th><th>Email</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.appn)}</td><td>${esc(r.userempid)}</td><td>${r.sno}</td><td>${esc(r.email)}</td><td><button class="btn sm" data-remove="${r.id}">Remove</button></td></tr>`).join('')||'<tr><td colspan="5">No reviewers assigned</td></tr>'}</tbody></table></div>`
+    document.querySelector('#assign').onclick=()=>form('Assign reviewer',[field('username','Local username'),field('scope','Scope','text','Deployment'),field('level','Approval level','number',1),field('email','Email (optional)'),field('category','Category'),field('type','Type')],async v=>{await api('POST',path,v);route()})
+    view.querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{if(confirm('Remove assignment for future requests?')){await api('DELETE',path+'/'+b.dataset.remove);route()}})
+  }
+  return {render,inference,reviewers}
 }

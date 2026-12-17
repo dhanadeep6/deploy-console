@@ -1,7 +1,7 @@
 /* Deploy Console v3.0 - release governance service
  *
  * Production push flow:
- *   Draft (attach evidence) -> Pending (approvers from ApprovalDirectory, level by level, e-mailed token links)
+ *   Draft (attach evidence) -> Pending (approvers from ApprovalAssignments, level by level, e-mailed token links)
  *   -> Approved (valid for V30ApprovalValidHours) -> Deploying (normal DEPLOY job, blue/green)
  *   -> Deployed | Failed (retry allowed while the approval is valid)
  *   Other end states: Rejected, Cancelled, Expired.
@@ -275,13 +275,13 @@ export async function submitRequest(id, user, req) {
 
   let resolved;
   try { resolved = await resolveApprovers(s, r.AppCode, r.RequestedBy); }
-  catch (e) { throw httpError(502, `Could not read approvers from ${s.V30ApproverDb}.dbo.tbl_DefaultUsers: ${e.message}`); }
+  catch (e) { throw httpError(502, `Could not read approvers from ApprovalAssignments: ${e.message}`); }
   const { levels, source, removedRequester, emptyLevels } = resolved;
   if (removedRequester && emptyLevels.length) {
-    throw httpError(400, `You are the only approver at one approval level (sno ${emptyLevels.join(", ")}) for '${source}'. Someone else must be added to tbl_DefaultUsers, or another admin must raise the request.`);
+    throw httpError(400, `You are the only approver at one approval level (sno ${emptyLevels.join(", ")}) for '${source}'. Someone else must be added to ApprovalAssignments, or another admin must raise the request.`);
   }
   if (!levels.length) {
-    throw httpError(400, `No active approvers found in ${s.V30ApproverDb}.dbo.tbl_DefaultUsers for appn '${s.V30ApproverAppn}' or '${s.V30ApproverAppn}:${r.AppCode}'${s.V30ApproverCategory ? `, Catgry '${s.V30ApproverCategory}'` : ""}${s.V30ApproverType ? `, type '${s.V30ApproverType}'` : ""}. Ask a global admin to check Approval settings.`);
+    throw httpError(400, `No active approvers found in ApprovalAssignments for appn '${s.V30ApproverAppn}' or '${s.V30ApproverAppn}:${r.AppCode}'${s.V30ApproverCategory ? `, Catgry '${s.V30ApproverCategory}'` : ""}${s.V30ApproverType ? `, type '${s.V30ApproverType}'` : ""}. Ask a global admin to check Approval settings.`);
   }
   const mode = s.V30ApprovalMode === "all" && String(s.V30SingleApprover ?? "1") !== "1" ? "all" : "any"; // fleet-V30.1 mode
   await db.tx(async (q) => {
@@ -330,7 +330,7 @@ async function notifyLevel(requestId, level, actor) {
     await db.query(
       `UPDATE dbo.tbl_ReleaseApproval SET TokenHash = @h, TokenExpiresAt = @x, NotifiedAt = SYSDATETIME() WHERE ApprovalId = @id`,
       { h: hashToken(token), x: expires, id: a.ApprovalId });
-    if (!a.ApproverEmail) { problems.push(`${a.ApproverEmpId}: no e-mail in tbl_DefaultUsers`); continue; }
+    if (!a.ApproverEmail) { problems.push(`${a.ApproverEmpId}: no e-mail in ApprovalAssignments`); continue; }
     const t = templates.approvalNeeded(r, { link: approvalLink(base, token), level, totalLevels: r.TotalLevels, expiresAt: expires, docCount });
     const m = await sendMail(s, { to: a.ApproverEmail, ...t });
     if (m.sent.length) mailed++;

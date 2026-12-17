@@ -20,3 +20,12 @@ CREATE TABLE dbo.ModelKeys (
  Tokens BIGINT NOT NULL DEFAULT 0,Revoked INT NOT NULL DEFAULT 0,Expires VARCHAR(24) NOT NULL
 );
 GO
+
+IF OBJECT_ID('dbo.ApprovalAssignments','U') IS NULL
+CREATE TABLE dbo.ApprovalAssignments (
+ id INT IDENTITY PRIMARY KEY, appn NVARCHAR(160) NOT NULL DEFAULT 'Deployment',
+ Catgry NVARCHAR(100), dept NVARCHAR(100), sno INT NOT NULL DEFAULT 1,
+ Desg NVARCHAR(100), type NVARCHAR(100), userempid NVARCHAR(50) NOT NULL,
+ email NVARCHAR(254), isactive BIT NOT NULL DEFAULT 1, UNIQUE(appn,userempid)
+);
+GO

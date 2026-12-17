@@ -421,8 +421,7 @@ INSERT OR IGNORE INTO tbl_Setting (SettingKey, SettingValue, Description) VALUES
 INSERT OR IGNORE INTO tbl_Setting (SettingKey, SettingValue, Description) VALUES
 ('V30ApprovalEnforce',    '0',                         '1 = production deployments need an approved release request'),
     ('V30PublicUrl',          '',                          'Console address used in e-mail links, e.g. https://deploy.example.org/deployconsole/'),
-    ('V30ApproverDb',         'ApprovalDirectory',                    'Database that holds tbl_DefaultUsers'),
-    ('V30ApproverAppn',       'Deployment',                'tbl_DefaultUsers.appn for approvers. Rows with appn = <value>:<AppCode> override the default rows for that app'),
+    ('V30ApproverAppn',       'Deployment',                'ApprovalAssignments.appn for approvers. Rows with appn = <value>:<AppCode> override the default rows for that app'),
     ('V30ApproverCategory',   '',                          'Optional: only rows with this Catgry'),
     ('V30ApproverType',       '',                          'Optional: only rows with this type'),
     ('V30ApprovalMode',       'any',                       'any = one approver per level is enough, all = every approver of the level'),
@@ -440,7 +439,7 @@ INSERT OR IGNORE INTO tbl_Setting (SettingKey, SettingValue, Description) VALUES
     ('V30SmtpPort',           '25',                        'SMTP port'),
     ('V30MailDomains',        'example.org',          'Only these recipient domains receive mail');
 
-CREATE TABLE IF NOT EXISTS tbl_DefaultUsers (
+CREATE TABLE IF NOT EXISTS ApprovalAssignments (
  id INTEGER PRIMARY KEY,
  appn TEXT NOT NULL DEFAULT 'Deployment',
  Catgry TEXT, dept TEXT, sno INTEGER NOT NULL DEFAULT 1,

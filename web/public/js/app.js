@@ -218,7 +218,7 @@
       ["#/gateway", "Gateway", ICON.net],
       ...(user().access.globalAdmin || user().access.globalView ? [["#/logs", "Server logs", ICON.logs]] : []),
     ];
-    const admin = [["#/certs", "Certificates", ICON.cert], ["#/audit", "Audit Log", ICON.audit], ["#/settings", "Settings", ICON.gear]];
+    const admin = [["#/reviewers","Reviewers",ICON.audit],["#/certs", "Certificates", ICON.cert], ["#/audit", "Audit Log", ICON.audit], ["#/settings", "Settings", ICON.gear]];
     $("#nav").innerHTML = items.map(([h, l, i]) => `<a href="${h}">${i}<span>${l}</span></a>`).join("") +
       (isGA() ? `<div class="sep">Administration</div>` + admin.map(([h, l, i]) => `<a href="${h}">${i}<span>${l}</span></a>`).join("") : "");
   }
@@ -235,6 +235,7 @@
   const routes = [
     [/^#\/infrastructure/,infra.render],
     [/^#\/inference/,infra.inference],
+    [/^#\/reviewers/,infra.reviewers],
     [/^#\/dashboard/, viewDashboard],
     [/^#\/deploy/, viewDeploy],
     [/^#\/apps\/(\d+)/, viewApp],

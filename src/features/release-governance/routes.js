@@ -11,7 +11,7 @@ import { audit, clientIp } from "../../services/audit.service.js";
 import { empIdFromUser } from "../../services/access.service.js";
 import { authenticate, account } from "../../auth/local-accounts.js";
 import { getV30Settings, cleanSettings, saveSettings, V30_DEFAULTS, DOC_TYPES } from "./settings.js";
-import { resolveApprovers, ApprovalDirectoryOverview, nameFromEmail } from "./approvers.js";
+import { resolveApprovers, assignmentOverview, nameFromEmail } from "./approvers.js";
 import { sendMail, templates } from "./mailer.js";
 import { sendDocument, verifyChecksum } from "./documents.js";
 import * as svc from "./service.js";
@@ -132,9 +132,27 @@ r.get("/settings/approvers", requireGlobalAdmin, wrap(async (req, res) => {
   out.levels.forEach((l) => l.approvers.forEach((a) => (a.name = nameFromEmail(a.email))));
   res.json(out);
 }));
+r.get('/assignments',requireGlobalAdmin,wrap(async(req,res)=>{
+  res.json(await db.rows('SELECT * FROM dbo.ApprovalAssignments ORDER BY appn,sno,id'))
+}))
+r.post('/assignments',requireGlobalAdmin,wrap(async(req,res)=>{
+  const {username,scope,level,email,category,type}=req.body
+  const user=account(username)
+  if(!user || !/^[a-zA-Z0-9:_-]{1,140}$/.test(scope)||!Number.isInteger(level)||level<1||level>100||
+    (email&&!/^[^@\s]+@[^@\s]+$/.test(email)))return res.status(400).json({error:'Check local username, scope, level and email'})
+  await db.query('INSERT INTO dbo.ApprovalAssignments (appn,userempid,sno,email,Catgry,type) VALUES (@scope,@uid,@level,@email,@category,@type)',
+    {scope,uid:user.id,level,email:email||null,category:category||null,type:type||null})
+  await audit(req,'APPROVER_ASSIGN',{details:{scope,level,username}})
+  res.json({ok:true})
+}))
+r.delete('/assignments/:id',requireGlobalAdmin,wrap(async(req,res)=>{
+  await db.query('DELETE FROM dbo.ApprovalAssignments WHERE id=@id',{id:Number(req.params.id)})
+  await audit(req,'APPROVER_REMOVE',{entityId:req.params.id})
+  res.json({ok:true})
+}))
 r.get("/settings/ApprovalDirectory", requireGlobalAdmin, wrap(async (req, res) => {
   const s = await getV30Settings({ fresh: true });
-  res.json(await ApprovalDirectoryOverview(s));
+  res.json(await assignmentOverview(s));
 }));
 
 /* ================================================================== public (token) routes */
