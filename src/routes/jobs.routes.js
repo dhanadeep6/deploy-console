@@ -1,7 +1,8 @@
+import { unseal } from '../services/crypto.service.js'
 import { Router } from "express";
 import { db } from "../database/connection.js";
 import { wrap } from "../middleware/auth.js";
-import { audit } from "../services/audit.service.js";
+import { audit, redact } from "../services/audit.service.js";
 import { canAdminApp, canViewApp, visibleAppCodes } from "../services/access.service.js";
 import { requestCancel } from "../services/jobs.service.js";
 
@@ -50,7 +51,7 @@ r.get("/:id", wrap(async (req, res) => {
   if (!job) return;
   const full = await db.one(`SELECT ParamsJson, ResultJson FROM dbo.tbl_Job WHERE JobId = @id`, { id: job.JobId });
   const steps = await db.rows(`SELECT * FROM dbo.tbl_JobStep WHERE JobId = @id ORDER BY Seq`, { id: job.JobId });
-  res.json({ ...job, params: JSON.parse(full.ParamsJson || "{}"), result: JSON.parse(full.ResultJson || "null"), steps });
+  res.json({ ...job, params: redact(JSON.parse(unseal(full.ParamsJson) || "{}")), result: JSON.parse(full.ResultJson || "null"), steps });
 }));
 
 r.get("/:id/logs", wrap(async (req, res) => {

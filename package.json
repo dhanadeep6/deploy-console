@@ -12,6 +12,7 @@
     "check": "node cli/check-installation.js",
     "account": "node src/auth/local-accounts.js",
     "register": "node cli/register-agent.js",
+    "backup": "node cli/backup.js",
     "agent": "node agents/agent.js",
     "test": "node --test tests/*.test.js"
   },

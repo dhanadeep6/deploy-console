@@ -33,7 +33,7 @@ export function redact(obj) {
   if (!obj || typeof obj !== "object") return obj;
   const out = Array.isArray(obj) ? [] : {};
   for (const [k, v] of Object.entries(obj)) {
-    if (/pass(word)?|secret|token|pfx(base64)?|content/i.test(k)) out[k] = v ? "***" : v;
+    if (/pass(word)?|secret|token|pfx(base64)?|content|envvars|privatekey|authorization|apikey/i.test(k)) out[k] = v ? "***" : v;
     else out[k] = typeof v === "object" ? redact(v) : v;
   }
   return out;

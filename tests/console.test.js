@@ -130,6 +130,8 @@ test('full console on SQLite', async t => {
     await new Promise(resolve=>setTimeout(resolve,50))
   }
   assert.equal(job.Status,'Succeeded',job.ErrorMessage)
+  const store=(await import('../src/database/connection.js')).db
+  assert.match((await store.one('SELECT ParamsJson FROM tbl_Job WHERE JobId=@id',{id})).ParamsJson,/^v2:/)
   assert.equal(job.steps[0].Status,'Succeeded')
   assert.ok((await api('jobs/'+id+'/logs')).logs.some(row=>row.Line.includes('Test step executed')))
   for(const path of ['auth/me','apps',app+'/history','jobs','gateway','monitor','v30/settings/ApprovalDirectory','admin/settings','admin/certs','admin/audit','v28/creators','v28/can-create','v27/removed-apps','v30/me','v30/register','v30/register/list','v30/approvals','v30/requests','v30/form/apps','v30/settings','v25/server-notes'])

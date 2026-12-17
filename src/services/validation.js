@@ -1,3 +1,4 @@
+import { encrypt as seal, unseal } from '../services/crypto.service.js'
 /** Whitelisted field definitions + generic insert/update helpers */
 import { db } from "../database/connection.js";
 
@@ -62,7 +63,7 @@ export function clean(kind, body, { partial = false } = {}) {
       if (d.code && !/^[A-Za-z0-9._-]+$/.test(v)) throw new ValidationError(`${k} may contain only letters, numbers, . _ -`);
       if (d.path && !/^[A-Za-z]:\\/.test(v)) throw new ValidationError(`${k} must be an absolute Windows path like D:\\folder`);
     }
-    out[k] = v;
+    out[k] = k==="EnvVarsJson" && v ? seal(v) : v;
   }
   return out;
 }

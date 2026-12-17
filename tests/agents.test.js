@@ -10,12 +10,13 @@ const dir = mkdtempSync(join(tmpdir(),'console-test-'))
 process.env.DATA_DIR = dir
 const {openStore} = await import('../src/database/agent-jobs.js')
 
-test('registration creates a matching, host-specific configuration', () => {
+test('registration creates a matching, host-specific configuration', async () => {
   const file = join(dir,'targets.json')
   execFileSync(process.execPath,['cli/register-agent.js','demo'],{env:{...process.env,TARGETS_FILE:file}})
   const agent = JSON.parse(readFileSync(join(dir,'agent-demo.json')))
   const targets = JSON.parse(readFileSync(file))
-  assert.equal(agent.token,targets.demo.token)
+  assert.equal(targets.demo.token,undefined)
+  assert.equal((await import('node:crypto')).createHash('sha256').update(agent.token).digest('hex'),targets.demo.tokenHash)
   assert.deepEqual(targets.demo.actions,['check-node'])
   assert.deepEqual(agent.actions['check-node'].steps,[['node','--version']])
 })

@@ -22,6 +22,8 @@ Thumbs.db
 
 agents/windows/VERSION.json
 web/public/js/git-branches.bundle.js
+*.dcbak
+*.enc
 *.bak
 *.p12
 *.cer

@@ -1,3 +1,4 @@
+import { encrypt as seal, unseal } from '../services/crypto.service.js'
 /**
  * Job engine - persistent queue in tbl_Job, steps in tbl_JobStep, live log lines in tbl_JobLog.
  * Jobs declare lock keys; two jobs sharing a key never run at the same time
@@ -36,7 +37,7 @@ export async function createJob({ type, title, appId, envId, sourceServerId, tar
      VALUES (@t, @title, @app, @env, @src, @tgt, @br, @comp, @p, @by, @name)`,
     {
       t: type, title, app: appId ?? null, env: envId ?? null, src: sourceServerId ?? null, tgt: targetServerId ?? null,
-      br: branch ?? null, comp: components ?? null, p: JSON.stringify(params || {}),
+      br: branch ?? null, comp: components ?? null, p: seal(JSON.stringify(params || {})),
       by: user.empid || user.userid, name: user.name || user.userid,
     }
   );
@@ -65,7 +66,7 @@ async function pump() {
       if (running.has(Number(job.JobId))) continue;
       const wf = workflows[job.JobType];
       if (!wf) continue;
-      const params = JSON.parse(job.ParamsJson || "{}");
+      const params = JSON.parse(unseal(job.ParamsJson) || "{}");
       const locks = (await wf.lockKeysFn?.(params, job)) || [];
       if (locks.some((k) => heldLocks.has(k))) continue; // wait for lock
       locks.forEach((k) => heldLocks.add(k));

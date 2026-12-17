@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs'
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { valid } from '../auth/local-accounts.js'
 import { openStore } from '../database/agent-jobs.js'
 import { wrap, requireAuth, requireGlobalAdmin } from '../middleware/auth.js'
@@ -11,10 +11,11 @@ export async function mountAgents(app) {
   const targets = existsSync(file) ? JSON.parse(readFileSync(file,'utf8')) : {}
   const seen = new Map(), tokens = new Set()
   for (const [name,t] of Object.entries(targets)) {
-    if (!valid(name) || typeof t.token !== 'string' || t.token.length < 32 ||
-        tokens.has(t.token) || !Array.isArray(t.actions) || !t.actions.every(valid))
+    if(typeof t.token==='string'&&t.token.length>=32)t.tokenHash=createHash('sha256').update(t.token).digest('hex')
+    if (!valid(name) || !/^[a-f0-9]{64}$/.test(t.tokenHash) ||
+        tokens.has(t.tokenHash) || !Array.isArray(t.actions) || !t.actions.every(valid))
       throw Error('Invalid agent configuration for '+name)
-    tokens.add(t.token)
+    tokens.add(t.tokenHash)
   }
   const store = await openStore()
   app.get('/api/health',wrap(async(req,res)=>{
@@ -26,8 +27,8 @@ export async function mountAgents(app) {
   app.post(['/claim','/finish'],wrap(async (req,res) => {
     const {target,id,status} = req.body || {}
     const t = host(target)
-    const given = Buffer.from(req.headers.authorization || '')
-    const expected = Buffer.from('Bearer '+t?.token)
+    const given = createHash('sha256').update(req.headers.authorization?.match(/^Bearer (.+)$/)?.[1]||'').digest()
+    const expected = Buffer.from(t?.tokenHash||'', 'hex')
     if (!t || given.length !== expected.length || !timingSafeEqual(given,expected))
       return res.status(401).json({error:'Invalid agent'})
     seen.set(target,Date.now())

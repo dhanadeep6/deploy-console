@@ -1,3 +1,4 @@
+import { unseal } from '../services/crypto.service.js'
 import { repoPathOn } from "../services/repo-path.js";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -46,7 +47,7 @@ function targetParams(comp, tgt, server, app, env) {
     startArgs: comp.StartArgs,
     healthPath: comp.HealthPath || "/",
     healthTimeoutSec: comp.HealthTimeoutSec || 90,
-    envVars: tgt.EnvVarsJson ? JSON.parse(tgt.EnvVarsJson) : {},
+    envVars: tgt.EnvVarsJson ? JSON.parse(unseal(tgt.EnvVarsJson)) : {},
     switchMode: tgt.SwitchMode,
     farmName: tgt.FarmName || `fleet-${safeName(app.AppCode)}-${safeName(env.EnvName)}-${safeName(comp.ComponentCode)}`.toLowerCase(),
     webConfigPath: tgt.WebConfigPath,

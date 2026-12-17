@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync, renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { valid, secret, data } from '../src/auth/local-accounts.js'
@@ -15,7 +16,7 @@ const actions = recipe ? JSON.parse(readFileSync(recipe,'utf8')) :
   { 'check-node': {cwd:'.',steps:[['node','--version']]} }
 if (!Object.keys(actions).length || !Object.keys(actions).every(valid)) throw Error('Invalid action names')
 const token = secret()
-targets[target] = {token, actions:Object.keys(actions)}
+targets[target] = {tokenHash:createHash('sha256').update(token).digest('hex'), actions:Object.keys(actions)}
 const output = join(data,'agent-' + target + '.json')
 function create(path, value) {
   writeFileSync(path,JSON.stringify(value,null,2),{flag:'wx',mode:0o600})

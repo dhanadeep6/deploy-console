@@ -1,3 +1,4 @@
+import { unseal } from '../services/crypto.service.js'
 import { Router } from "express";
 import { db } from "../database/connection.js";
 import { appGuard, requireGlobalAdmin, wrap } from "../middleware/auth.js";
@@ -50,6 +51,7 @@ r.get("/:appId", appGuard("view"), wrap(async (req, res) => {
          JOIN dbo.tbl_AppEnvironment e ON e.EnvId = t.EnvId
         WHERE c.AppId = @id ORDER BY r.ReleaseId DESC`, { id }),
   ]);
+  for(const t of targets) t.EnvVarsJson = canAdminApp(req.user.access,req.appRow.AppCode) ? unseal(t.EnvVarsJson) : null;
   res.json({ app: { ...req.appRow, canAdmin: canAdminApp(req.user.access, req.appRow.AppCode) }, components, environments, targets, releases });
 }));
 
