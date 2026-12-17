@@ -26,4 +26,8 @@ test('backup is encrypted, authenticates before restore and never overwrites',as
   const copy=new DatabaseSync(join(target,'inventory.sqlite'))
   assert.equal(copy.prepare('SELECT msg FROM example').get().msg,'test-secret')
   copy.close()
+  const {verifiedSnapshot}=await import('../cli/backup.js')
+  const snapshot=await verifiedSnapshot(dir,join(dir,'vault'))
+  assert.ok(!readFileSync(snapshot).includes('test-secret'))
+  restore(snapshot,join(dir,'drill'))
 })

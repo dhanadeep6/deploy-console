@@ -1,6 +1,6 @@
 # Linux, cloud and AI operations
 
-Use an isolated staging network. The Linux workflows are an initial release. They use the existing Express console and can run alongside Windows inventory and agents. Use a single console process. Deployments run in-process and can be interrupted by restarts. Review [security guidance](../SECURITY.md).
+Use an isolated staging network. The Linux workflows are an initial release. They use the existing Express console and can run alongside Windows inventory and agents. Use a single console process. The single Docker worker resumes queued jobs after a restart. Running jobs become Interrupted. Check traffic and container state manually before retrying. Review [security guidance](../SECURITY.md).
 
 ## Enroll a host
 
@@ -19,11 +19,11 @@ Import fetches existing VMs and updates matching inventory records. It does not 
 
 ## Containers
 
-Start with a dedicated Docker host with Git, BuildKit and free TCP ports 80 and 443. Point DNS at the host. Use **Containers → Application**, supply a public HTTPS Git URL or Docker image, branch, DNS name, container port and health path. Supply one environment variable per line. Applications must listen on the container network interface. Docker builds use the repository root. Rust builds generate a multi-stage Dockerfile with Cargo caches and expect Cargo.lock and a binary matching the application name.
+Start with a dedicated Docker host with Git, BuildKit and free TCP ports 80 and 443. Point DNS at the host. Use **Containers → Application**, supply a public HTTPS Git URL or private GitHub HTTPS URL or Docker image, branch, DNS name, container port and health path. Supply one environment variable per line. Applications must listen on the container network interface. Docker builds use the repository root. Rust builds generate a multi-stage Dockerfile with Cargo caches and expect Cargo.lock and a binary matching the application name.
 
 Select **deploy** to build or pull, run the inactive slot, check HTTP health and reload Caddy. Confirm TLS issuance independently. Rollback requires a previous container on that host. The next attempt replaces the inactive slot. Check logs in the UI, which polls the last 100 lines every four seconds. Use trusted sources, review image tags and test routing and recovery before production.
 
-For GitHub push deployment, configure the displayed webhook URL, JSON content type, push events and the one-time secret. Serve the webhook over HTTPS. Signed pushes to the configured branch trigger a build of its current head. Manual and webhook deployments on the same host cannot overlap. A busy host rejects the webhook and requires redelivery.
+For GitHub push deployment, configure the displayed webhook URL, JSON content type, push events and the one-time secret. Serve the webhook over HTTPS. Signed pushes to the configured branch trigger a build of its current head. Manual and webhook deployments on the same host cannot overlap. Signed pushes queue behind active jobs.
 
 ## Host a model
 
@@ -38,7 +38,9 @@ curl https://inference.example.org/v1/chat/completions \
   -d '{"model":"llama3.2:1b","messages":[{"role":"user","content":"Hello"}],"max_tokens":64}'
 ```
 
-Only non-streaming text chat is supported. Accepted attempts count against the daily allowance even if the model fails. The day resets at UTC midnight. Lifetime token usage depends on the engine returning usage.total_tokens. It is informational, not a billing ledger. Revocation blocks subsequent calls.
+For streaming text chat, set `"stream":true`. The HTTPS playground compares up to two models on one prompt. Use the matching API token for each lane. Calls run independently. Sample comparison uses static examples and sends nothing. GPU readings come from the selected host's nvidia-smi and cover the entire device. Running container status does not guarantee model readiness.
+
+New keys have fixed UTC minute and daily call limits and a monthly output budget. Legacy keys have no minute or monthly cap until replaced. The gateway reserves max_tokens before dispatch and releases unused output on successful completion when the model reports completion_tokens. Failures, missing usage and cancellations may consume the full reservation. Input tokens are excluded from this budget. Accepted attempts count against the daily allowance even if the model fails. The day resets at UTC midnight. Lifetime token usage depends on the engine returning usage.total_tokens. It is informational, not a billing ledger. Revocation blocks subsequent calls.
 
 ## Encrypted backups
 
@@ -53,4 +55,11 @@ The backup covers local inventory and agent database files only. The command sta
 
 ## Reviewers and roles
 
-**Users & roles** grants monitoring, container operations, inference administration and cloud inventory access independently. Permissions apply across enrolled hosts. **Reviewers** assigns local accounts by application scope and level. The default scope is Deployment. Deployment:sample overrides it for sample. Decisions already captured on submitted requests remain unchanged. Existing SQLite assignments migrate automatically. SQL Server operators should run migration 06 and enter assignments locally before accepting new requests.
+**Users & roles** grants monitoring, container operations, inference administration and cloud inventory access independently. Direct grants apply across enrolled hosts. Use Server teams for individual host grants. Removing team membership does not cancel queued deployments or revoke issued API keys. **Reviewers** assigns local accounts by application scope and level. The default scope is Deployment. Deployment:sample overrides it for sample. Decisions already captured on submitted requests remain unchanged. Existing SQLite assignments migrate automatically. SQL Server operators should run migration 06 and enter assignments locally before accepting new requests.
+
+## Operator setup
+
+- Apply SQL Server migrations 07 and 08 after 06 before starting the updated console. SQLite upgrades at startup.
+- For a private github.com HTTPS source, supply a fine-grained read-only token limited to that repository. The worker passes it to Git via SSH input. Use a trusted host. Redirects are disabled. Rotate by replacing the application configuration before the token expires.
+- Run `node src/auth/totp.js enable USER` in a private interactive terminal using the console's working directory and keys. Enter the displayed setup key into a time-based authenticator and confirm. Wait for the next code to sign in. Console and approval sign-in both check codes. The server operator can recover access with `node src/auth/totp.js disable USER`. Either change invalidates previous sessions.
+- Run `npm run backup -- schedule backup 24` as a separate supervised process for an immediate encrypted snapshot followed by a snapshot every 24 hours. Each snapshot is restored into a temporary directory and integrity checked. A failure exits the scheduler with an error. Use `npm run backup -- verify backup` for a single cycle. Set BACKUP_KEY, secure temporary storage, monitor free space and arrange retention. No snapshots are pruned automatically. Recover into a new directory, inspect it and switch over manually while the service is stopped.

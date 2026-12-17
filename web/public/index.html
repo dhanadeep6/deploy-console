@@ -61,6 +61,8 @@
      <button type="button" class="lx-show" id="lpToggle" aria-label="Show password" aria-pressed="false">Show</button>
     </div>
     <div class="lx-caps hidden" id="lpCaps" role="status">Caps Lock is on</div>
+    <label class="lx-label" for="otp">Authenticator code (if enabled)</label>
+    <div class="lx-input"><input id="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="Six-digit code" /></div>
     <button class="lx-submit" type="submit" id="loginBtn">Sign in</button>
     <div class="lx-secure"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>Access is restricted to authorized deployment users</div>
    </form>

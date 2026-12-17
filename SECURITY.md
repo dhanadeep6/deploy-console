@@ -23,3 +23,7 @@ Use a dedicated DATA_ENCRYPTION_KEY before first use. New deployment keys, app c
 Use HTTPS and a trusted reverse proxy that replaces inbound forwarding headers. Block direct network access to the console port. Restrict the general dashboard to the management network. Only route the chat endpoint to API consumers. Avoid request-body logging. Set proxy rate and size limits before accepting untrusted traffic.
 
 Container deployments and AI launches are separate from Windows release approval policies. Grant these permissions only to operators trusted to run code on all enrolled hosts. Remove platform grants and reviewer assignments before reusing usernames or access IDs.
+
+## Infrastructure access
+
+Use one console process, enable TOTP for privileged users, and protect the local account directory. Local filesystem administrators can reset factors. Removing a team member leaves independent direct permissions, API tokens and submitted jobs intact. Review these separately. Treat Docker access as privileged on each assigned host. Keep GitHub read tokens repository-specific and trust the remote host with access to them. Keep the model playground on HTTPS. Do not log request bodies or authorization headers at your proxy. Scheduled recovery checks create temporary plaintext database files, so use encrypted storage for the backup directory.

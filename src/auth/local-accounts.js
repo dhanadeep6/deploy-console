@@ -13,16 +13,22 @@ export const secret = () => randomBytes(32).toString('base64url')
 
 export function account(name) {
   if (!valid(name)) return
-  try { return JSON.parse(readFileSync(join(data, 'user-' + name + '.json'), 'utf8')) }
+  try {
+    const row=JSON.parse(readFileSync(join(data, 'user-' + name + '.json'), 'utf8'))
+    row.revision??=row.salt
+    return row
+  }
   catch (e) { if (e.code !== 'ENOENT') throw e }
 }
 
-export async function authenticate(username, password) {
+export async function authenticate(username, password, otp) {
   const name = username.toLowerCase()
   const row = account(name)
   const key = await derive(password, row?.salt || 'missing-account')
   if (!row || !timingSafeEqual(key, Buffer.from(row.hash, 'hex'))) return null
-  return { userid: name, name, empid: row.id, role: row.role, revision: row.salt }
+  if(row.mfa&&!(await import('./totp.js')).consume(name,row.revision,otp))return null
+  if(account(name)?.revision!==row.revision)return null
+  return { userid: name, name, empid: row.id, role: row.role, revision: row.revision }
 }
 
 if (import.meta.main) {

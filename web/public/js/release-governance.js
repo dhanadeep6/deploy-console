@@ -938,14 +938,14 @@
             <div class="small" style="margin:14px 0 10px">Sign in with <b>your own local account</b>${data.approverHint ? ` (this link was sent to ${esc(data.approverHint)})` : ""}.</div>
             <div class="err-box hidden" id="saErr"></div>
             <div class="field"><label for="saU">User name</label><input id="saU" type="text" autocomplete="username" required /></div>
-            <div class="field"><label for="saP">Password</label><input id="saP" type="password" autocomplete="current-password" required /></div>
+            <div class="field"><label for="saOtp">Authenticator code (if enabled)</label><input id="saOtp" autocomplete="one-time-code" maxlength="6" /></div><div class="field"><label for="saP">Password</label><input id="saP" type="password" autocomplete="current-password" required /></div>
             <button class="btn primary" type="submit" style="width:100%;justify-content:center" id="saBtn">Sign in and review</button>
           </form>${consoleLink()}`;
         $("#saLogin").addEventListener("submit", async (e) => {
           e.preventDefault();
           const btn = $("#saBtn"), err = $("#saErr");
           err.classList.add("hidden"); btn.disabled = true; btn.innerHTML = `<span class="spin"></span> Signing in…`;
-          try { data = await api("POST", P("/login"), { username: $("#saU").value, password: $("#saP").value }, { public: true }); render(); }
+          try { data = await api("POST", P("/login"), { username: $("#saU").value, password: $("#saP").value, otp: $("#saOtp").value }, { public: true }); render(); }
           catch (ex) { err.textContent = ex.message; err.classList.remove("hidden"); btn.disabled = false; btn.textContent = "Sign in and review"; }
         });
         setTimeout(() => $("#saU")?.focus(), 50);

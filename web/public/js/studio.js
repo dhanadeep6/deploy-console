@@ -4,7 +4,7 @@ function studio(root,models,keys,endpoint){
   const sum=fn=>keys.reduce((s,k)=>s+Number(fn(k)),0).toLocaleString()
   root.innerHTML=`<div class="studio">
     <div class="studio-heading"><div><small>INFERENCE LAB</small><h2>Model comparison</h2></div>
-    <button class="btn" id="example">Load sample comparison</button></div>
+    <button type="button" class="btn" id="example">Load sample comparison</button></div>
     <div class="studio-counts">
       <span><b>${models.length}</b> Hosted models</span>
       <span><b>${sum(k=>k.UsageDay===date.slice(0,10)?k.Calls:0)}</b> Calls today</span>
@@ -18,7 +18,7 @@ function studio(root,models,keys,endpoint){
     </section>`).join('')}</div>
     <textarea rows="2" maxlength="12000" placeholder="Enter one prompt to compare both models…" aria-label="Shared prompt"></textarea>
     <div class="studio-heading"><label>Output limit <input type="number" min="1" max="32768" value="256"></label>
-      <div><button class="btn" id="clear-lab">Clear</button> <button class="btn primary" id="run-lab">Run prompt</button></div></div>
+      <div><button type="button" class="btn" id="clear-lab">Clear</button> <button type="button" class="btn primary" id="run-lab">Run prompt</button></div></div>
     <p role="status">${live?'Each selected model uses its own token allowance. Tokens clear after each run.':'Connect a model and enable HTTPS for live comparisons. Try the sample without credentials.'}</p>
   </div>`
   const lanes=[...root.querySelectorAll('section')]
@@ -45,8 +45,8 @@ function studio(root,models,keys,endpoint){
       lane.querySelector('small').textContent=''
     }
   }
-  root.querySelector('#clear-lab').onclick=clear
-  sample.onclick=()=>{
+  root.querySelector('#clear-lab').addEventListener('click',clear)
+  sample.addEventListener('click',()=>{
     clear()
     status.textContent='Illustrative responses and metrics · no model called'
     prompt.value='Explain a blue-green deployment in one sentence.'
@@ -54,7 +54,7 @@ function studio(root,models,keys,endpoint){
       lane.querySelector('.answer').textContent=i?'Run the new release alongside the old one, switch traffic after health checks, and keep the old release ready for rollback.':'Blue-green deployments switch traffic between two environments to release updates with minimal downtime.'
       lane.querySelector('small').textContent=i?'Sample B · 380 ms to first text · 29 output tokens':'Sample A · 210 ms to first text · 18 output tokens'
     })
-  }
+  })
   async function generate(lane,controller){
     const input=lane.querySelector('input'),meta=lane.querySelector('small'),answer=lane.querySelector('.answer')
     const model=lane.querySelector('select').value,token=input.value.trim()
@@ -94,7 +94,7 @@ function studio(root,models,keys,endpoint){
       meta.textContent=(first??'—')+' ms to first text · '+elapsed()+' ms total · '+(usage?.completion_tokens??'—')+' output tokens'
     }catch(e){if(!controller.signal.aborted)meta.textContent=e.message}
   }
-  run.onclick=async()=>{
+  run.addEventListener('click',async()=>{
     if(session){session.abort();session=null;run.textContent='Run prompt';status.textContent='Stopped · reserved tokens may still count';return}
     if(!prompt.value.trim()||!limit.value||!limit.reportValidity()||!lanes[0].querySelector('select').value||
       lanes.some(l=>l.querySelector('select').value&&!l.querySelector('input').value.trim())){
@@ -106,5 +106,5 @@ function studio(root,models,keys,endpoint){
     run.textContent='Stop'
     await Promise.all(lanes.map(l=>generate(l,controller)))
     if(session===controller){session=null;run.textContent='Run prompt';status.textContent='Finished · refresh for updated quotas'}
-  }
+  })
 }

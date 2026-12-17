@@ -165,7 +165,7 @@ function identityFor(req, approval) {
     if (!raw) return null;
     try {
       const x = jwt.verify(raw, config.secret);
-      if (!x.revision || account(x.userid)?.salt !== x.revision) return null;
+      if (!x.revision || account(x.userid)?.revision !== x.revision) return null;
       if (needScope && x.scope !== "v30-approval") return null;
       if (String(x.empid) !== String(approval.ApproverEmpId)) return null;
       return { userid: x.userid, empid: String(x.empid), name: x.name, email: x.email, access: { apps: {} } };
@@ -218,7 +218,7 @@ p.post("/approval/:token/login", wrap(async (req, res) => {
   const password = String(req.body?.password || "");
   if (!username || !password) return res.status(400).json({ error: "Enter your username and password" });
   let user;
-  try { user = await authenticate(username, password); }
+  try { user = await authenticate(username, password, req.body?.otp); }
   catch (e) { return res.status(503).json({ error: e.message }); }
   if (!user) {
     const n = (at?.n || 0) + 1;

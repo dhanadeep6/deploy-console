@@ -41,14 +41,14 @@ SQLite roles come from local accounts. Admins can grant creation allowances unde
 
 Copy .env.example to .env. Set SQL_SERVER, SQL_PORT, SQL_USER and SQL_PASSWORD. Use a trusted TLS certificate. Set SQL_APP_DATABASE and SQL_DATABASE to DeployConsole. Set APP_SECRET_KEY to a persistent random secret generated with `node -p "require('node:crypto').randomBytes(48).toString('hex')"`.
 
-On a fresh database run the scripts in [database/sql-server](../database/sql-server) in numeric order, 01 through 06. The agent store also creates dbo.ConsoleJobs at startup. SQL Server uses local authentication with database access grants. Create a local account with `npm run account -- operator viewer 1001` and grant the matching access ID in DeployConsole.
+On a fresh database run the scripts in [database/sql-server](../database/sql-server) in numeric order, 01 through 08. The agent store also creates dbo.ConsoleJobs at startup. SQL Server uses local authentication with database access grants. Create a local account with `npm run account -- operator viewer 1001` and grant the matching access ID in DeployConsole.
 
 ```sql
 INSERT dbo.ConsoleAccess (APPN, ROLE, USR, STS)
 VALUES ('Deployment:all', 'Admin', '1001', 1);
 ```
 
-Use `Deployment:<app-code>` for a scoped grant. Run migration 06 before updating an existing SQL Server instance. Recreate reviewer assignments under **Reviewers**. Historical decisions stay in place.
+Use `Deployment:<app-code>` for a scoped grant. Run migrations 06 through 08 before updating an existing SQL Server instance. Recreate reviewer assignments under **Reviewers**. Historical decisions stay in place.
 
 ## Docker Compose
 

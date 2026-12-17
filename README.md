@@ -42,7 +42,7 @@ Read the [infrastructure guide](docs/infrastructure.md) before connecting a stag
 | --- | --- |
 | Linux & cloud | Import EC2 or Azure inventory, confirm an SSH fingerprint and provision a server |
 | Containers | Deploy an image or Git repository, check health, inspect logs and switch slots |
-| AI inference | Launch Ollama or vLLM, issue expiring API keys and track request and token usage |
+| AI inference | Compare Ollama and vLLM streams side by side, inspect GPU usage and limit API keys by minute, day and monthly output |
 | Users & roles | Delegate infrastructure capabilities to local accounts |
 | Reviewers | Assign release reviewers without an external directory |
 
@@ -90,3 +90,7 @@ You can help by testing a clean install, improving a deployment recipe or fixing
 Deploy Console is released under the [MIT License](LICENSE). Copyright © 2026 VANKAYALAPATI DHANA DEEP.
 
 See [third-party notices](THIRD_PARTY_NOTICES.md) for the libraries bundled with the Git branches page.
+
+## Model comparison and operations
+
+Open **AI inference → Load sample comparison** for a credential-free illustration. Connect a host and enable HTTPS for live requests. See [operator setup](docs/infrastructure.md#operator-setup) for authenticator enrollment, private GitHub builds, scheduled recovery checks and SQL Server migrations 07–08. Use **Users & roles → Server teams** for access limited to selected Linux hosts. Docker jobs persist in the deployment queue.

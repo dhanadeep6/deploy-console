@@ -141,7 +141,7 @@ export async function runNext(worker=deploy){
 }
 export async function startContainerQueue(){
   await db.query("UPDATE ContainerQueue SET JobState='Interrupted' WHERE JobState='Running'")
-  await db.query("UPDATE ContainerApps SET LastStatus='Interrupted' WHERE LastStatus='Building'")
+  await db.query("UPDATE ContainerApps SET LastStatus='Interrupted' WHERE LastStatus IN ('Building','Checking health')")
   async function tick(){
     try{await runNext()}catch{console.error('Deployment queue unavailable')}
     finally{setTimeout(tick,2000).unref()}

@@ -26,7 +26,7 @@ export async function requireAuth(req, res, next) {
     const token = req.cookies?.[COOKIE];
     if (!token) return res.status(401).json({ error: "Not signed in" });
     const payload = jwt.verify(token, config.secret);
-    if (payload.scope || !payload.revision || account(payload.userid)?.salt !== payload.revision) return res.sendStatus(401);
+    if (payload.scope || !payload.revision || account(payload.userid)?.revision !== payload.revision) return res.sendStatus(401);
     const access = db.sqlite ? await localAccess(account(payload.userid).role,payload.empid) : await resolveAccess(payload.empid);
     if (!access.hasAny) return res.status(403).json({ error: "Your access to the Deploy Console has been removed" });
     req.user = { ...payload, access: req.fleetCreateOk ? { ...access, globalAdmin: true } : access };   // v2.11: set by the creation gate for this request only

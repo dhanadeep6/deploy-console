@@ -20,7 +20,7 @@ r.post("/login", wrap(async (req, res) => {
 
   let user;
   try {
-    user = await authenticate(username, password);
+    user = await authenticate(username, password, req.body?.otp);
   } catch (e) {
     await audit(req, "LOGIN_FAILED", { outcome: "Error", details: { username, reason: e.message }, user: { userid: username } });
     return res.status(503).json({ error: e.message });

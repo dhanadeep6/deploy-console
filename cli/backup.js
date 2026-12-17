@@ -45,12 +45,32 @@ export function restore(file,destination){
     } finally {db.close()}
   }
 }
+export async function verifiedSnapshot(source,folder){
+  if(process.env.SQL_USER||process.env.SQL_PASSWORD)throw Error('Use native SQL Server backups')
+  mkdirSync(folder,{recursive:true,mode:0o700})
+  const stamp=new Date().toISOString().replace(/[:.]/g,'-')
+  const snapshot=join(folder,'console-'+stamp+'.dcbak')
+  await save(source,snapshot)
+  const scratch=mkdtempSync(join(folder,'.restore-check-'))
+  try{restore(snapshot,join(scratch,'recovered'))}
+  finally{rmSync(scratch,{recursive:true,force:true})}
+  return snapshot
+}
 if(import.meta.main){
   const [cmd,path,target]=process.argv.slice(2)
-  if(cmd==='save'&&path){
+  if(cmd==='schedule'&&path){
+    const hours=Number(target||24)
+    if(!Number.isInteger(hours)||hours<1||hours>168)throw Error('Choose an interval of 1 to 168 hours')
+    async function tick(){
+      console.log('Verified snapshot',await verifiedSnapshot(data,resolve(path)))
+      setTimeout(()=>tick().catch(()=>{console.error('Scheduled backup failed');process.exitCode=1}),hours*3600000)
+    }
+    await tick()
+  }else if(cmd==='save'&&path){
     if(process.env.SQL_USER||process.env.SQL_PASSWORD)throw Error('Use native SQL Server backups')
     await save(data,resolve(path))
-  }else if(cmd==='restore'&&path&&target)restore(resolve(path),resolve(target))
-  else throw Error('npm run backup -- save FILE or restore FILE NEW_DIRECTORY')
+  }else if(cmd==='verify'&&path)console.log('Verified snapshot',await verifiedSnapshot(data,resolve(path)))
+  else if(cmd==='restore'&&path&&target)restore(resolve(path),resolve(target))
+  else throw Error('npm run backup -- save FILE, restore FILE NEW_DIRECTORY, verify DIRECTORY or schedule DIRECTORY HOURS')
   console.log('Snapshot operation completed')
 }

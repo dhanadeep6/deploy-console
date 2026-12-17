@@ -33,6 +33,22 @@ test('full console on SQLite', async t => {
     await api('auth/login',{username,password})
   }
   assert.match(await (await fetch(url)).text(),/js\/app.js/)
+  await t.test('MFA requires a valid code, rejects replay and uses a standard test vector',async()=>{
+    const {codeAt,base32}=await import('../src/auth/totp.js')
+    const {encrypt}=await import('../src/services/crypto.service.js')
+    const {account}=await import('../src/auth/local-accounts.js')
+    const {writeFileSync}=await import('node:fs')
+    const key=Buffer.from('12345678901234567890')
+    assert.equal(codeAt(key,1), '287082')
+    assert.equal(base32(Buffer.from('foo')),'MZXW6')
+    const username='second'
+    const password=execFileSync(process.execPath,['src/auth/local-accounts.js',username],{encoding:'utf8'}).trim().split(' ').at(-1)
+    writeFileSync(join(dir,'user-second.json'),JSON.stringify({...account(username),mfa:encrypt(key.toString('hex')),lastStep:0}))
+    await api('auth/login',{username,password},401)
+    const otp=codeAt(key,Math.floor(Date.now()/30000))
+    await api('auth/login',{username,password,otp})
+    await api('auth/login',{username,password,otp},401)
+  })
   await login('viewer')
   const viewerCookie=cookie
   await api('servers',{},403)

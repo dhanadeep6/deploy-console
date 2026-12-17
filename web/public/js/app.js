@@ -178,8 +178,8 @@
     err.classList.add("hidden");
     btn.disabled = true; btn.innerHTML = '<span class="spin"></span> Signing in…';
     try {
-      const r = await api("POST", "/api/auth/login", { username: $("#lu").value, password: $("#lp").value });
-      $("#lp").value = "";
+      const r = await api("POST", "/api/auth/login", { username: $("#lu").value, password: $("#lp").value, otp: $("#otp").value });
+      $("#lp").value = ""; $("#otp").value = "";
       startApp(r.user);
     } catch (ex) {
       err.textContent = ex.message; err.classList.remove("hidden");
