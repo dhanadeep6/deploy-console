@@ -19,11 +19,16 @@
     "node": ">=24.2.0"
   },
   "dependencies": {
+    "@aws-sdk/client-ec2": "3.1192.0",
+    "@aws-sdk/client-sts": "3.1192.0",
+    "@azure/arm-compute": "25.3.1",
+    "@azure/identity": "4.14.1",
     "cookie-parser": "^1.4.7",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
-    "mssql": "^11.0.1"
+    "mssql": "^11.0.1",
+    "ssh2": "1.17.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

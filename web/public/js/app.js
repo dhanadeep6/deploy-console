@@ -211,6 +211,7 @@
       ["#/deploy", "Deploy / Move", ICON.rocket],
       ["#/apps", "Applications", ICON.apps],
       ["#/servers", "Servers", ICON.server],
+      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server]]:[]),
       ...(user().access.globalView || isGA() ? [["#/agents","Agents & Docker",ICON.net]] : []),
       ["#/jobs", "Jobs & Deploy logs", ICON.jobs],
       ["#/monitor", "Monitoring", ICON.pulse],
@@ -230,7 +231,9 @@
   }
 
   /* ================================================================ router */
+  const infra = window.infrastructure({api,esc,fields,openModal,toast,route,isGA,setHeader})
   const routes = [
+    [/^#\/infrastructure/,infra.render],
     [/^#\/dashboard/, viewDashboard],
     [/^#\/deploy/, viewDeploy],
     [/^#\/apps\/(\d+)/, viewApp],
@@ -696,7 +699,7 @@
   ];
 
   async function viewServers(view) {
-    setHeader("Servers", "Build sources and deploy targets", isGA() ? `<button class="btn primary" id="addSrv">+ Add server</button>` : "");
+    setHeader("Servers", "Build sources and deploy targets", isGA() ? `<a class="btn" href="#/infrastructure">Linux / SSH</a><button class="btn primary" id="addSrv">+ Add server</button>` : "");
     const list = await loadServers();
     const check = (ok, label) => `<span class="tag" style="color:${ok ? "var(--ok)" : "var(--err)"}">${ok ? "✔" : "✖"} ${label}</span>`;
     view.innerHTML = list.length ? `<div class="grid g2">${list.map((s) => {

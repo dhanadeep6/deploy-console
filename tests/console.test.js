@@ -35,8 +35,12 @@ test('full console on SQLite', async t => {
   assert.match(await (await fetch(url)).text(),/js\/app.js/)
   await login('viewer')
   await api('servers',{},403)
+  await api('linux/hosts',undefined,403)
   await api('dashboard')
   await login('admin')
+  await api('linux/inspect',{host:'invalid'},400)
+  await api('linux/enroll',{confirmed:true},400)
+  assert.deepEqual(await api('linux/hosts'),[])
   const host={ServerName:'build',HostName:'build.example.org'}
   const {ServerId}=await api('servers',host)
   await api('servers',host,409)

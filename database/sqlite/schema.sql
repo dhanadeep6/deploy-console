@@ -453,3 +453,9 @@ CREATE INDEX IF NOT EXISTS IX_AppOwner_Emp ON tbl_AppOwner (EmpId);
 CREATE INDEX IF NOT EXISTS IX_Job_Status ON tbl_Job(Status,JobId);
 CREATE INDEX IF NOT EXISTS IX_JobLog_Job ON tbl_JobLog(JobId,LogId);
 CREATE INDEX IF NOT EXISTS IX_Audit_App ON tbl_AuditLog(AppCode,AuditId);
+
+CREATE TABLE IF NOT EXISTS LinuxHosts (
+ Id TEXT PRIMARY KEY, Host TEXT NOT NULL, Port INTEGER NOT NULL,
+ Platform TEXT NOT NULL, Fingerprint TEXT NOT NULL, KeyCipher TEXT NOT NULL,
+ UNIQUE(Host,Port)
+);

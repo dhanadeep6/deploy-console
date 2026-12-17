@@ -1,3 +1,5 @@
+import { linux } from './features/linux/routes.js'
+import { requireGlobalAdmin } from './middleware/auth.js'
 import { mountAgents } from './routes/agents.routes.js'
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -48,6 +50,7 @@ async function mountRoutes() {
   app.use("/api/v30", requireAuth, releaseRouter);
   /* fleet-V30-END */
   app.use("/api/auth", authRoutes);
+  app.use("/api/linux",requireAuth,requireGlobalAdmin,linux);
   app.use("/api", requireAuth, applicationCreatorsRoutes);
   app.use("/api", requireAuth, applicationRemovalRoutes);
   app.use("/api", requireAuth, serverDiagnosticsRoutes);
@@ -71,7 +74,7 @@ async function mountRoutes() {
   app.use((err, req, res, _next) => {
     const status = err.status || (err.number === 2627 || err.number === 2601 ? 409 : 500);
     const msg = status >= 500 ? "Console operation failed. Check the server log." : status === 409 && err.number ? "A record with the same unique name already exists" : err.message;
-    if (status >= 500) console.error(`[${req.method} ${req.originalUrl}]`, err);
+    if (status >= 500) console.error(req.method, req.path.split("/")[1], err.code || status);
     res.status(status).json({ error: msg || "Server error" });
   });
 }
