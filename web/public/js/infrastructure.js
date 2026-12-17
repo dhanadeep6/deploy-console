@@ -6,8 +6,8 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
   })
   const field=(name,label,type='text',value='')=>({name,label,type,value,full:true})
   const show=(title,text)=>openModal({title,body:'<pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(text)+'</pre>',noFooter:true})
-  function add(){
-    form('Connect a Linux server',[field('host','IP address'),field('port','SSH port','number',22)],async values=>{
+  function add(ip=''){
+    form('Connect a Linux server',[field('host','IP address','text',ip),field('port','SSH port','number',22)],async values=>{
       const {fingerprint,id}=await post('inspect',values)
       setTimeout(()=>form('Verify and provision',[
         field('confirmed','I verified this SHA256 fingerprint independently','checkbox',false),
@@ -27,10 +27,22 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
   async function render(view){
     if(!isGA()) throw Error('Global administrator required')
     setHeader('Infrastructure','Linux · SSH','<button class="btn primary" id="sshAdd">+ Linux server</button>')
-    document.querySelector('#sshAdd').onclick=add
+    document.querySelector('#sshAdd').onclick=()=>add()
     const hosts=await get('hosts')
     view.innerHTML='<div class="grid g2">'+hosts.map(h=>`<div class="card"><h3>${esc(h.Host)} · ${h.Port}</h3><span class="tag">${esc(h.Platform)}</span><p class="mono" style="overflow-wrap:anywhere">${esc(h.Fingerprint)}</p><button class="btn" data-status="${esc(h.Id)}">Check health</button></div>`).join('')+'</div>'
     if(!hosts.length) view.innerHTML='<div class="card empty">Add an Ubuntu or Debian server to verify its SSH host key and provision a deployment account.</div>'
+    const inventory=await get('inventory')
+    view.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:18px"><h3>Cloud inventory</h3>
+      <p>Read existing VMs using server-side credentials. Importing does not enroll or change a VM.</p>
+      <div class="row"><button class="btn" data-provider="aws">Import AWS EC2</button><button class="btn" data-provider="azure">Import Azure VMs</button></div>
+      <div class="tablewrap"><table class="t"><thead><tr><th>Name</th><th>Cloud</th><th>Region</th><th>Size</th><th>IP</th><th></th></tr></thead><tbody>
+      ${inventory.map(v=>`<tr><td>${esc(v.DisplayName)}</td><td>${esc(v.Provider)}</td><td>${esc(v.Region)}</td><td>${esc(v.MachineType)}</td><td>${esc(v.Address)}</td><td><button class="btn sm" data-enroll="${esc(v.Address)}">Enroll</button></td></tr>`).join('')}</tbody></table></div></div>`)
+    view.querySelectorAll('[data-enroll]').forEach(b=>b.onclick=()=>add(b.dataset.enroll))
+    view.querySelectorAll('[data-provider]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true
+      try{const r=await post('import',{provider:b.dataset.provider});toast(r.count+' VMs imported','ok');route()}
+      catch(e){toast(e.message,'error');b.disabled=false}
+    })
     view.querySelectorAll('[data-status]').forEach(b=>b.onclick=async()=>{
       try {show('Server health',(await get('hosts/'+b.dataset.status+'/status')).summary)}
       catch(e){toast(e.message,'error')}

@@ -37,3 +37,10 @@ CREATE TABLE dbo.ContainerApps (
  ConfigCipher NVARCHAR(4000) NOT NULL,CurrentSlot VARCHAR(8),LastStatus VARCHAR(32) NOT NULL
 );
 GO
+
+IF OBJECT_ID('dbo.CloudInventory','U') IS NULL
+CREATE TABLE dbo.CloudInventory (
+ ResourceId VARCHAR(512) PRIMARY KEY,Provider VARCHAR(16) NOT NULL,DisplayName NVARCHAR(200) NOT NULL,
+ Region VARCHAR(64) NOT NULL,Address VARCHAR(64),MachineType VARCHAR(128)
+);
+GO

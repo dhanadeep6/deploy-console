@@ -87,6 +87,16 @@ test('full console on SQLite', async t => {
     assert.ok(!row.ConfigCipher.includes(created.hook))
     assert.equal((await api('linux/containers'))[0].ConfigCipher,undefined)
   })
+  await t.test('read-only cloud adapters paginate and normalize VM inventory',async()=>{
+    const {discover}=await import('../src/features/linux/cloud.js')
+    const aws=await discover('aws',{AWS_REGION:'test'},{send:async cmd=>({
+      NextToken:cmd.input.NextToken?undefined:'second',Reservations:[{Instances:[{InstanceId:cmd.input.NextToken||'first'}]}]
+    })})
+    assert.equal(aws.length,2)
+    const azure=await discover('azure',{},{virtualMachines:{listAll:async function*(){yield {id:'azure',name:'vm',location:'region'}}}})
+    assert.equal(azure[0].name,'vm')
+    await api('linux/import',{provider:'unexpected'},400)
+  })
   const host={ServerName:'build',HostName:'build.example.org'}
   const {ServerId}=await api('servers',host)
   await api('servers',host,409)

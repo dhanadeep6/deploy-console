@@ -1,3 +1,4 @@
+import './features/linux/cloud.js'
 import { pushHook } from './features/linux/containers.js'
 import { wrap } from './middleware/auth.js'
 import { chatHandler } from './features/linux/inference.js'
