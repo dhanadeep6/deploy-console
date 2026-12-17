@@ -34,10 +34,24 @@ test('full console on SQLite', async t => {
   }
   assert.match(await (await fetch(url)).text(),/js\/app.js/)
   await login('viewer')
+  const viewerCookie=cookie
   await api('servers',{},403)
   await api('linux/hosts',undefined,403)
   await api('dashboard')
   await login('admin')
+  await t.test('monitor grants do not allow model administration',async()=>{
+    const adminCookie=cookie
+    await api('linux/users',{username:'viewer',permission:'monitor',grant:true})
+    cookie=viewerCookie
+    await api('linux/hosts')
+    await api('linux/models',undefined,403)
+    await api('linux/users',undefined,403)
+    cookie=adminCookie
+    await api('linux/users',{username:'viewer',permission:'monitor',grant:false})
+    cookie=viewerCookie
+    await api('linux/hosts',undefined,403)
+    cookie=adminCookie
+  })
   await api('linux/inspect',{host:'invalid'},400)
   await api('linux/enroll',{confirmed:true},400)
   assert.deepEqual(await api('linux/hosts'),[])

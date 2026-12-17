@@ -1,4 +1,5 @@
 import { db } from "../database/connection.js";
+import { platformAccess } from "../features/linux/permissions.js";
 import { Router } from "express";
 import { authenticate } from "../auth/local-accounts.js";
 import { empIdFromUser, localAccess, resolveAccess, clearAccessCache } from "../services/access.service.js";
@@ -41,7 +42,7 @@ r.post("/login", wrap(async (req, res) => {
   issueSession(res, user);
   await audit(req, "LOGIN", { user, details: { access } });
   const { userid, empid, name, email } = user;
-  res.json({ user: { userid, empid, name, email, access } });
+  res.json({ user: { userid, empid, name, email, access:await platformAccess(access,userid) } });
 }));
 
 r.post("/logout", requireAuth, wrap(async (req, res) => {
@@ -50,9 +51,9 @@ r.post("/logout", requireAuth, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-r.get("/me", requireAuth, (req, res) => {
+r.get("/me", requireAuth, wrap(async (req, res) => {
   const { userid, empid, name, email, access } = req.user;
-  res.json({ user: { userid, empid, name, email, access } });
-});
+  res.json({ user: { userid, empid, name, email, access:await platformAccess(access,userid) } });
+}));
 
 export default r;

@@ -1,4 +1,4 @@
-window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) => {
+window.infrastructure = ({canPlatform,api,esc,fields,openModal,toast,route,isGA,setHeader}) => {
   const get = path=>api('GET','/api/linux/'+path)
   const post = (path,data)=>api('POST','/api/linux/'+path,data)
   const form = (title,defs,onSubmit,help='',submitLabel='Save') => openModal({
@@ -25,12 +25,13 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
     },'','Inspect fingerprint')
   }
   async function render(view){
-    if(!isGA()) throw Error('Global administrator required')
+
     setHeader('Infrastructure','Linux · SSH','<button class="btn primary" id="sshAdd">+ Linux server</button>')
     document.querySelector('#sshAdd').onclick=()=>add()
     const hosts=await get('hosts')
     view.innerHTML='<div class="grid g2">'+hosts.map(h=>`<div class="card"><h3>${esc(h.Host)} · ${h.Port}</h3><span class="tag">${esc(h.Platform)}</span><p class="mono" style="overflow-wrap:anywhere">${esc(h.Fingerprint)}</p><button class="btn" data-status="${esc(h.Id)}">Check health</button></div>`).join('')+'</div>'
     if(!hosts.length) view.innerHTML='<div class="card empty">Add an Ubuntu or Debian server to verify its SSH host key and provision a deployment account.</div>'
+    if(canPlatform('cloud')){
     const inventory=await get('inventory')
     view.insertAdjacentHTML('beforeend',`<div class="card" style="margin-top:18px"><h3>Cloud inventory</h3>
       <p>Read existing VMs using server-side credentials. Importing does not enroll or change a VM.</p>
@@ -43,6 +44,9 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
       try{const r=await post('import',{provider:b.dataset.provider});toast(r.count+' VMs imported','ok');route()}
       catch(e){toast(e.message,'error');b.disabled=false}
     })
+    }
+    if(!isGA())document.querySelectorAll('#sshAdd,[data-enroll]').forEach(el=>el.remove())
+    if(!canPlatform('monitor'))view.querySelectorAll('[data-status]').forEach(el=>el.remove())
     view.querySelectorAll('[data-status]').forEach(b=>b.onclick=async()=>{
       try {show('Server health',(await get('hosts/'+b.dataset.status+'/status')).summary)}
       catch(e){toast(e.message,'error')}
@@ -51,7 +55,7 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
   const select=(name,label,options)=>({name,label,type:'select',options,full:true})
   const hostChoice=hosts=>select('host','Linux host',hosts.map(h=>[h.Id,h.Host]))
   async function inference(view){
-    if(!isGA())throw Error('Administrator required')
+
     setHeader('AI inference','Models and usage','<button class="btn primary" id="launch">+ Host model</button>')
     const [{models,keys},hosts]=await Promise.all([get('models'),get('hosts')])
     const endpoint=location.origin+'/v1/chat/completions'
@@ -115,5 +119,19 @@ window.infrastructure = ({api,esc,fields,openModal,toast,route,isGA,setHeader}) 
       }catch(e){toast(e.message,'error');b.disabled=false}
     })
   }
-  return {render,inference,reviewers,containers}
+  async function users(view){
+    setHeader('Users & roles','Infrastructure permissions')
+    const {permissions,users}=await get('users')
+    view.innerHTML=`<div class="card"><h3>Local accounts</h3><p>Grant access to host health, Docker deployments, model administration or cloud import. Changes apply to the next request. Global admins already have all permissions.</p>
+    <div class="tablewrap"><table class="t"><thead><tr><th>Username</th><th>Access ID</th><th>Base role</th>${permissions.map(p=>'<th>'+esc(p)+'</th>').join('')}</tr></thead>
+    <tbody>${users.map(u=>`<tr><td>${esc(u.username)}</td><td>${esc(u.id)}</td><td>${esc(u.role)}</td>${permissions.map(p=>`<td><input type="checkbox" aria-label="${esc(u.username)} ${p}" data-user="${esc(u.username)}" data-perm="${p}" ${u.role==='admin'?'checked disabled':u.grants.includes(p)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+    <p>Create accounts on the host with <code>npm run account -- username viewer</code>. Remove grants before deleting an account.</p></div>`
+    view.querySelectorAll('[data-user]').forEach(el=>el.onchange=async()=>{
+      const {user:username,perm:permission}=el.dataset
+      if(!confirm('Change '+permission+' permission for '+username+'?')){el.checked=!el.checked;return}
+      try{await post('users',{username,permission,grant:el.checked});toast('Saved','ok')}
+      catch(e){el.checked=!el.checked;toast(e.message,'error')}
+    })
+  }
+  return {render,inference,reviewers,containers,users}
 }

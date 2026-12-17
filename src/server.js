@@ -3,7 +3,7 @@ import { pushHook } from './features/linux/containers.js'
 import { wrap } from './middleware/auth.js'
 import { chatHandler } from './features/linux/inference.js'
 import { linux } from './features/linux/routes.js'
-import { requireGlobalAdmin } from './middleware/auth.js'
+import { authorizeLinux } from './features/linux/permissions.js'
 import { mountAgents } from './routes/agents.routes.js'
 import express from "express";
 import cookieParser from "cookie-parser";
@@ -57,7 +57,7 @@ async function mountRoutes() {
   app.use("/api/v30", requireAuth, releaseRouter);
   /* fleet-V30-END */
   app.use("/api/auth", authRoutes);
-  app.use("/api/linux",requireAuth,requireGlobalAdmin,linux);
+  app.use("/api/linux",requireAuth,authorizeLinux,linux);
   app.use("/api", requireAuth, applicationCreatorsRoutes);
   app.use("/api", requireAuth, applicationRemovalRoutes);
   app.use("/api", requireAuth, serverDiagnosticsRoutes);

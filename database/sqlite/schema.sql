@@ -480,3 +480,9 @@ CREATE TABLE IF NOT EXISTS CloudInventory (
  ResourceId VARCHAR(512) PRIMARY KEY,Provider VARCHAR(16) NOT NULL,DisplayName NVARCHAR(200) NOT NULL,
  Region VARCHAR(64) NOT NULL,Address VARCHAR(64),MachineType VARCHAR(128)
 );
+
+CREATE TABLE IF NOT EXISTS PlatformGrants (
+ Username VARCHAR(48) NOT NULL,
+ PermissionName VARCHAR(32) NOT NULL,
+ PRIMARY KEY (Username,PermissionName)
+);

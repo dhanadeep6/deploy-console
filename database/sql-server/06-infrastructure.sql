@@ -44,3 +44,11 @@ CREATE TABLE dbo.CloudInventory (
  Region VARCHAR(64) NOT NULL,Address VARCHAR(64),MachineType VARCHAR(128)
 );
 GO
+
+IF OBJECT_ID('dbo.PlatformGrants','U') IS NULL
+CREATE TABLE dbo.PlatformGrants (
+ Username VARCHAR(48) NOT NULL,
+ PermissionName VARCHAR(32) NOT NULL,
+ PRIMARY KEY (Username,PermissionName)
+);
+GO

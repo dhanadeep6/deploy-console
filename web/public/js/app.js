@@ -205,20 +205,23 @@
   }
 
   const user = () => state.user;
+  const canPlatform=key=>isGA()||user()?.access?.platform?.includes(key)
   function renderNav() {
     const items = [
       ["#/dashboard", "Dashboard", ICON.dash],
       ["#/deploy", "Deploy / Move", ICON.rocket],
       ["#/apps", "Applications", ICON.apps],
       ["#/servers", "Servers", ICON.server],
-      ...(isGA()?[["#/infrastructure","Linux & cloud",ICON.server],["#/containers","Containers",ICON.apps],["#/inference","AI inference",ICON.pulse]]:[]),
+      ...(canPlatform("cloud")||canPlatform("monitor")?[["#/infrastructure","Linux & cloud",ICON.server]]:[]),
+      ...(canPlatform("containers")?[["#/containers","Containers",ICON.apps]]:[]),
+      ...(canPlatform("inference")?[["#/inference","AI inference",ICON.pulse]]:[]),
       ...(user().access.globalView || isGA() ? [["#/agents","Agents & Docker",ICON.net]] : []),
       ["#/jobs", "Jobs & Deploy logs", ICON.jobs],
       ["#/monitor", "Monitoring", ICON.pulse],
       ["#/gateway", "Gateway", ICON.net],
       ...(user().access.globalAdmin || user().access.globalView ? [["#/logs", "Server logs", ICON.logs]] : []),
     ];
-    const admin = [["#/reviewers","Reviewers",ICON.audit],["#/certs", "Certificates", ICON.cert], ["#/audit", "Audit Log", ICON.audit], ["#/settings", "Settings", ICON.gear]];
+    const admin = [["#/users","Users & roles",ICON.gear],["#/reviewers","Reviewers",ICON.audit],["#/certs", "Certificates", ICON.cert], ["#/audit", "Audit Log", ICON.audit], ["#/settings", "Settings", ICON.gear]];
     $("#nav").innerHTML = items.map(([h, l, i]) => `<a href="${h}">${i}<span>${l}</span></a>`).join("") +
       (isGA() ? `<div class="sep">Administration</div>` + admin.map(([h, l, i]) => `<a href="${h}">${i}<span>${l}</span></a>`).join("") : "");
   }
@@ -231,12 +234,13 @@
   }
 
   /* ================================================================ router */
-  const infra = window.infrastructure({api,esc,fields,openModal,toast,route,isGA,setHeader})
+  const infra = window.infrastructure({canPlatform,api,esc,fields,openModal,toast,route,isGA,setHeader})
   const routes = [
     [/^#\/infrastructure/,infra.render],
     [/^#\/inference/,infra.inference],
     [/^#\/containers/,infra.containers],
     [/^#\/reviewers/,infra.reviewers],
+    [/^#\/users/,infra.users],
     [/^#\/dashboard/, viewDashboard],
     [/^#\/deploy/, viewDeploy],
     [/^#\/apps\/(\d+)/, viewApp],
