@@ -14,8 +14,11 @@ export function validateApp(input) {
   if(git?(!/^https:\/\/[a-z0-9.-]+\/[\w./-]+$/i.test(source)||!/^\w[\w./-]*$/.test(branch)):
     !/^[a-z0-9][a-z0-9_./:@-]+$/.test(source||''))throw Error('Provide a public HTTPS Git URL or Docker image')
   if(typeof env!=='string'||env.length>1600||env.split('\n').some(l=>l&&!/^[A-Za-z_][A-Za-z0-9_]*=[^\r\0]*$/.test(l)))throw Error('Use one NAME=value per line, maximum 1600 characters')
-  const config={source,branch,git,port,health,env,rust,hook:git?randomBytes(32).toString('hex'):null}
-  if(JSON.stringify(config).length>2700)throw Error('Configuration too long')
+  const gitToken=input.gitToken||''
+  if(gitToken&&(!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(source)||typeof gitToken!=='string'||!/^[-a-zA-Z0-9_]{10,255}$/.test(gitToken)))
+    throw Error('Use a read-only GitHub token with a github.com repository')
+  const config={gitToken,source,branch,git,port,health,env,rust,hook:git?randomBytes(32).toString('hex'):null}
+  if(Buffer.byteLength(JSON.stringify(config))>2700)throw Error('Configuration too long')
   return config
 }
 export const rustfile=`# syntax=docker/dockerfile:1
@@ -27,6 +30,11 @@ FROM debian:bookworm-slim
 COPY --from=builder /app /app
 USER 65532
 ENTRYPOINT ["/app"]`
+export function cloneStep(cfg){
+  const auth=cfg.gitToken?
+    'IFS= read -r DC_PAT; export DC_PAT; git -c http.followRedirects=false -c credential.helper= -c '+quote('credential.helper=!f() { if [ "$1" = get ]; then printf "username=x-access-token\\npassword=%s\\n" "$DC_PAT"; fi; }; f'):'git'
+  return 'export GIT_TERMINAL_PROMPT=0; '+auth+' clone --depth=1 --branch '+quote(cfg.branch)+' -- '+quote(cfg.source)+' "$dir"; unset DC_PAT; cd "$dir"; rm -rf .git; '
+}
 async function deploy(row,rollback=false) {
   const cfg=JSON.parse(decrypt(row.ConfigCipher))
   const slot=row.CurrentSlot==='blue'?'green':'blue'
@@ -44,7 +52,7 @@ async function deploy(row,rollback=false) {
         if(cfg.git){
           image=container+':latest'
           const rust=cfg.rust?'printf %s '+quote(rustfile.replace('COPY . .','COPY . .\nENV BIN='+row.AppName))+' > Dockerfile; ':''
-          await run('dir=$(mktemp -d); trap \'rm -rf "$dir"\' EXIT; GIT_TERMINAL_PROMPT=0 git clone --depth=1 --branch '+quote(cfg.branch)+' -- '+quote(cfg.source)+' "$dir"; cd "$dir"; '+(rust?'rm -f Dockerfile; ':'')+rust+'DOCKER_BUILDKIT=1 docker build -t '+image+' .')
+          await run('dir=$(mktemp -d); trap \'rm -rf "$dir"\' EXIT; '+cloneStep(cfg)+(rust?'rm -f Dockerfile; ':'')+rust+'DOCKER_BUILDKIT=1 docker build -t '+image+' .',cfg.gitToken?cfg.gitToken+'\n':'')
         } else await run('docker pull '+quote(image))
         await run('docker rm -f '+container+' >/dev/null 2>&1 || true; docker run -d --restart unless-stopped --network dc-web --name '+container+' --env-file /dev/stdin '+quote(image),cfg.env+'\n')
       }else await run('docker start '+container)
@@ -70,6 +78,7 @@ fi`,file+'\n')
   finally {busy.delete(row.HostId)}
 }
 const find=id=>db.one('SELECT * FROM ContainerApps WHERE Id=@id',{id})
+linux.get('/containers/queue',route(async()=> (await db.rows("SELECT q.*,a.AppName,a.HostId FROM ContainerQueue q JOIN ContainerApps a ON q.AppId=a.Id ORDER BY q.Submitted DESC")).slice(0,100)))
 linux.get('/containers',route(()=>db.rows('SELECT Id,HostId,AppName,Domain,CurrentSlot,LastStatus FROM ContainerApps')))
 linux.post('/containers',route(async req=>{
   const cfg=validateApp(req.body)
@@ -83,8 +92,7 @@ linux.post('/containers/:id/:command',route(async req=>{
   const app=await find(id)
   if(!app||!['deploy','rollback'].includes(command))throw Error('Unknown deployment')
   await audit(req,'CONTAINER_'+command.toUpperCase(),{entityId:id})
-  await deploy(app,command==='rollback')
-  return {ok:true}
+  return enqueue(id,command)
 }))
 linux.get('/containers/:id/logs',route(async req=>{
   const app=await find(req.params.id)
@@ -107,8 +115,36 @@ export async function pushHook(req,res){
   const signature=Buffer.from(req.get('x-hub-signature-256')||'')
   if(signature.length!==expected.length||!timingSafeEqual(signature,expected))return res.sendStatus(403)
   if(req.body.ref!=='refs/heads/'+cfg.branch||req.body.deleted)return res.sendStatus(204)
-  if(busy.has(row.HostId))return res.sendStatus(409)
+
   await audit(req,'GIT_PUSH_DEPLOY',{entityId:row.Id})
-  deploy(row).catch(()=>{})
+  await enqueue(row.Id,'deploy')
   res.sendStatus(202)
+}
+
+export async function enqueue(app,operation){
+  const id=randomUUID()
+  await db.query("INSERT INTO ContainerQueue (Id,AppId,Operation,JobState,Submitted) VALUES (@id,@app,@operation,'Queued',@submitted)",
+    {id,app,operation,submitted:new Date().toISOString()})
+  return {id}
+}
+export async function runNext(worker=deploy){
+  const job=await db.one("SELECT * FROM ContainerQueue WHERE JobState='Queued' ORDER BY Submitted,Id")
+  if(!job)return false
+  const id=job.Id
+  const claim=await db.query("UPDATE ContainerQueue SET JobState='Running' WHERE Id=@id AND JobState='Queued'",{id})
+  if(!claim.rowsAffected[0])return false
+  let state='Succeeded'
+  try{await worker(await find(job.AppId),job.Operation==='rollback')}
+  catch{state='Failed'}
+  await db.query("UPDATE ContainerQueue SET JobState=@state WHERE Id=@id",{state,id})
+  return true
+}
+export async function startContainerQueue(){
+  await db.query("UPDATE ContainerQueue SET JobState='Interrupted' WHERE JobState='Running'")
+  await db.query("UPDATE ContainerApps SET LastStatus='Interrupted' WHERE LastStatus='Building'")
+  async function tick(){
+    try{await runNext()}catch{console.error('Deployment queue unavailable')}
+    finally{setTimeout(tick,2000).unref()}
+  }
+  setTimeout(tick,2000).unref()
 }

@@ -107,8 +107,19 @@ window.infrastructure = ({canPlatform,api,esc,fields,openModal,toast,route,isGA,
     const [hosts,apps]=await Promise.all([get('hosts'),get('containers')])
     view.innerHTML=`<div class="grid g2">${apps.map(a=>`<article class="card"><h3>${esc(a.AppName)}</h3><p>${esc(a.Domain)} · ${esc(a.CurrentSlot||'No slot')} · ${esc(a.LastStatus)}</p>
       <div class="row">${['deploy','rollback','logs'].map(op=>`<button class="btn" data-app="${a.Id}" data-op="${op}">${op}</button>`).join('')}</div></article>`).join('')||'<div class="card">Add a container application to deploy from Git or an image.</div>'}</div>`
+    view.insertAdjacentHTML('beforeend','<div class="card"><h3>Deployment queue</h3><div id="queue"></div></div>')
+    const panel=view.querySelector('#queue')
+    async function refresh(){
+      if(!panel.isConnected)return
+      try{
+        const jobs=await get('containers/queue')
+        panel.innerHTML=jobs.map(j=>`<p>${esc(new Date(j.Submitted).toLocaleString())} · ${esc(j.AppName)} · ${esc(j.Operation)} <span class="tag">${esc(j.JobState)}</span></p>`).join('')||'No jobs yet'
+        if(jobs.some(j=>['Running','Queued'].includes(j.JobState)))setTimeout(refresh,3000)
+      }catch{panel.textContent='Queue unavailable'}
+    }
+    refresh()
     document.querySelector('#containerAdd').onclick=()=>hosts.length?form('Container application',[
-      hostChoice(hosts),field('name','Name (Rust binary name for Rust builds)'),field('domain','Public DNS domain'),field('source','Docker image or public Git HTTPS URL'),field('branch','Git branch','text','main'),field('rust','Generate cached Rust Dockerfile','checkbox',false),field('port','Container port','number',8080),field('health','HTTP health check','text','/health'),field('env','Environment · NAME=value per line','textarea')
+      hostChoice(hosts),field('name','Name (Rust binary name for Rust builds)'),field('domain','Public DNS domain'),field('source','Docker image or Git HTTPS URL'),field('gitToken','Private GitHub repository · read-only token (optional)','password'),field('branch','Git branch','text','main'),field('rust','Generate cached Rust Dockerfile','checkbox',false),field('port','Container port','number',8080),field('health','HTTP health check','text','/health'),field('env','Environment · NAME=value per line','textarea')
     ],async v=>{
       const result=await post('containers',v)
       await route()
@@ -138,6 +149,18 @@ window.infrastructure = ({canPlatform,api,esc,fields,openModal,toast,route,isGA,
     <div class="tablewrap"><table class="t"><thead><tr><th>Username</th><th>Access ID</th><th>Base role</th>${permissions.map(p=>'<th>'+esc(p)+'</th>').join('')}</tr></thead>
     <tbody>${users.map(u=>`<tr><td>${esc(u.username)}</td><td>${esc(u.id)}</td><td>${esc(u.role)}</td>${permissions.map(p=>`<td><input type="checkbox" aria-label="${esc(u.username)} ${p}" data-user="${esc(u.username)}" data-perm="${p}" ${u.role==='admin'?'checked disabled':u.grants.includes(p)?'checked':''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p>Create accounts on the host with <code>npm run account -- username viewer</code>. Remove grants before deleting an account.</p></div>`
+    const [{members,rules},hosts]=await Promise.all([get('teams'),get('hosts')])
+    const entries=[...members.map(m=>({team:m.Team,username:m.Username})),...rules.map(r=>({team:r.Team,host:r.HostId,permission:r.PermissionName}))]
+    view.insertAdjacentHTML('beforeend',`<div class="card"><h3>Server teams</h3><p>Direct grants above apply across every server. Team grants add access to selected servers.</p>
+      <button class="btn" id="member">Add member</button> <button class="btn" id="rule">Grant server access</button>
+      ${entries.map((r,i)=>`<p><b>${esc(r.team)}</b> · ${esc(r.username||r.permission+' on '+hosts.find(h=>h.Id===r.host)?.Host)} <button class="btn sm" data-drop="${i}">Remove</button></p>`).join('')}</div>`)
+    const change=async data=>{await post('teams',data);route()}
+    const team=field('team','Team name · lowercase letters, numbers, - or _')
+    view.querySelector('#member').onclick=()=>form('Add team member',[team,select('username','Member',users.map(u=>[u.username,u.username]))],v=>change({...v,grant:true}))
+    view.querySelector('#rule').onclick=()=>hosts.length?form('Grant server access',[team,hostChoice(hosts),select('permission','Permission',['monitor','containers','inference'].map(p=>[p,p]))],v=>change({...v,grant:true})):toast('Enroll a host first','error')
+    view.querySelectorAll('[data-drop]').forEach(b=>b.onclick=async()=>{
+      try{if(confirm('Remove team entry?'))await change({...entries[b.dataset.drop],grant:false})}catch(e){toast(e.message,'error')}
+    })
     view.querySelectorAll('[data-user]').forEach(el=>el.onchange=async()=>{
       const {user:username,perm:permission}=el.dataset
       if(!confirm('Change '+permission+' permission for '+username+'?')){el.checked=!el.checked;return}

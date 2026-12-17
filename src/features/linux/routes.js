@@ -9,7 +9,17 @@ export const linux=Router()
 const challenges=new Map()
 export const route=fn=>async(req,res)=>{
   res.set('Cache-Control','no-store')
-  try { res.json(await fn(req)) }
+  try {
+    let result=await fn(req)
+    if(req.hostScope&&req.method==='GET'){
+      if(Array.isArray(result))result=result.filter(r=>req.hostScope.has(r.HostId??r.Id))
+      if(result.models){
+        result.models=result.models.filter(m=>req.hostScope.has(m.HostId))
+        result.keys=result.keys.filter(k=>result.models.some(m=>m.Id===k.ModelId))
+      }
+    }
+    res.json(result)
+  }
   catch(e) {
     await audit(req,'INFRA_FAILURE',{outcome:'Error',details:{operation:req.route.path}})
     if(req.route.path==='/enroll' && !['Inspect and confirm the SSH fingerprint again','Host already enrolled','Already provisioning','Provisioning supports Ubuntu and Debian','Host key changed. Verify the fingerprint independently.'].includes(e.message))

@@ -94,6 +94,24 @@ test('full console on SQLite', async t => {
     assert.equal(await run(14),200)
     assert.equal((await db.one('SELECT OutputUsed FROM ModelKeys WHERE Id=@id',{id:limited.id})).OutputUsed,12)
   })
+  await t.test('team grants filter models, keys and host operations',async()=>{
+    const {db}=await import('../src/database/connection.js')
+    await db.query("INSERT INTO LinuxHosts VALUES ('other','127.0.0.2',22,'ubuntu','other','other')")
+    const admin=cookie
+    await api('linux/teams',{team:'ml',username:'viewer',grant:true})
+    await api('linux/teams',{team:'ml',host:'other',permission:'inference',grant:true})
+    cookie=viewerCookie
+    assert.deepEqual((await api('linux/hosts')).map(h=>h.Id),['other'])
+    assert.deepEqual(await api('linux/models'),{models:[],keys:[]})
+    await api('linux/keys',{model:'demo'},403)
+    await api('linux/models/demo/start',{},403)
+    await api('linux/teams',undefined,403)
+    cookie=admin
+    await api('linux/teams',{team:'ml',username:'viewer',grant:false})
+    cookie=viewerCookie
+    await api('linux/models',undefined,403)
+    cookie=admin
+  })
   await t.test('local reviewer scopes and self-approval exclusion',async()=>{
     const {resolveApprovers}=await import('../src/features/release-governance/approvers.js')
     await api('v30/assignments',{username:'viewer',scope:'Deployment',level:1})
@@ -109,6 +127,17 @@ test('full console on SQLite', async t => {
     await api('linux/containers',{...form,source:'-flag'},400)
     await api('linux/containers',{...form,domain:'unsafe;'},400)
     const created=await api('linux/containers',form)
+    const {enqueue,runNext,cloneStep,validateApp}=await import('../src/features/linux/containers.js')
+    const gitToken='private_test_123'
+    const cfg=validateApp({...form,source:'https://github.com/test/example',gitToken})
+    assert.ok(!cloneStep(cfg).includes(gitToken))
+    assert.throws(()=>validateApp({...form,source:'https://other.example/test/example',gitToken}))
+    await enqueue(created.id,'rollback')
+    let calls=0
+    const worker=async(row,rollback)=>{calls++;assert.equal(row.Id,created.id);assert.ok(rollback)}
+    await Promise.all([runNext(worker),runNext(worker)])
+    assert.equal(calls,1)
+    assert.equal((await api('linux/containers/queue'))[0].JobState,'Succeeded')
     const row=await db.one('SELECT * FROM ContainerApps')
     assert.ok(!row.ConfigCipher.includes('never-store-cleartext'))
     assert.ok(!row.ConfigCipher.includes(created.hook))

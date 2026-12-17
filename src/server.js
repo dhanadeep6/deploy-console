@@ -1,5 +1,5 @@
 import './features/linux/cloud.js'
-import { pushHook } from './features/linux/containers.js'
+import { pushHook, startContainerQueue } from './features/linux/containers.js'
 import { wrap } from './middleware/auth.js'
 import { chatHandler } from './features/linux/inference.js'
 import { linux } from './features/linux/routes.js'
@@ -110,6 +110,7 @@ export async function start() {
     await recoverInterruptedJobs();
     await purgeOldLogs();
     startMonitor();
+    await startContainerQueue()
     await initializeApplicationSetup();
     return app.listen(config.port, config.host, () =>
       console.log(`Deploy Console listening on http://${config.host}:${config.port}`));
